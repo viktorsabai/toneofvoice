@@ -72,7 +72,7 @@ def test_secret_is_stable_and_token_bound():
 def test_stranger_ignored():
     bot, tg, _ = make()
     bot.handle({"message": {"from": {"id": 99}, "chat": {"id": 99}, "text": "hi"}})
-    assert not tg.sent
+    assert len(tg.sent) == 1 and "99" in tg.sent[0][0] and "ALLOWED_USER_IDS" in tg.sent[0][0]
 
 
 def kb_data(kb):

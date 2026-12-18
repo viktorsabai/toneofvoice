@@ -72,6 +72,9 @@ class TgClient:
         r.raise_for_status()
         return r.content
 
+    def webhook_info(self) -> dict:
+        return self.call("getWebhookInfo")
+
     def set_webhook(self, url: str, secret: str) -> None:
         self.call("setWebhook", url=url, secret_token=secret, allowed_updates=["message", "callback_query"])
 
@@ -125,7 +128,16 @@ class Bot:
         cb = update.get("callback_query")
         user = (msg or cb or {}).get("from") or {}
         uid = user.get("id")
-        if uid is None or uid not in self.s.allowed_user_ids:
+        if uid is None:
+            return
+        if uid not in self.s.allowed_user_ids:
+            # не молчим: иначе «бот не отвечает» неотличимо от неверной настройки
+            chat = (msg or {}).get("chat", {}).get("id")
+            if chat:
+                try:
+                    self.tg.send(chat, f"Нет доступа. Твой Telegram id: {uid}. Его нужно добавить в ALLOWED_USER_IDS.")
+                except Exception:
+                    pass
             return
         chat_id = (msg or cb["message"])["chat"]["id"] if (msg or cb.get("message")) else uid
         try:

@@ -300,6 +300,23 @@ def create_app(
         tg.set_webhook(url, webhook_secret(settings.bot_token))
         return {"ok": True, "webhook": url}
 
+    @app.get("/api/telegram/status")
+    def telegram_status(request: Request):
+        """Диагностика: куда смотрит вебхук и что Telegram о нём говорит. Токен не показывается."""
+        if not tg:
+            raise HTTPException(500, "TELEGRAM_BOT_TOKEN is not set")
+        host = request.headers.get("x-forwarded-host") or request.url.netloc
+        info = tg.webhook_info()
+        return {
+            "expected_webhook": f"https://{host}/api/telegram",
+            "actual_webhook": info.get("url") or "",
+            "matches": info.get("url") == f"https://{host}/api/telegram",
+            "pending_updates": info.get("pending_update_count"),
+            "last_error": info.get("last_error_message"),
+            "last_error_date": info.get("last_error_date"),
+            "allowed_users_configured": len(settings.allowed_user_ids),
+        }
+
     if webapp_dir and webapp_dir.is_dir():
         app.mount("/", StaticFiles(directory=webapp_dir, html=True), name="webapp")
     return app
