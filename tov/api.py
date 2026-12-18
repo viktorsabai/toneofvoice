@@ -87,7 +87,7 @@ class ScriptIn(BaseModel):
     seconds: int = 30
 
 
-class ReviseIn(BaseModel):
+class ScriptReviseIn(BaseModel):
     text: str = Field(min_length=1)
     draft: str = Field(min_length=1)
     instruction: str = Field(min_length=1)
@@ -321,7 +321,7 @@ def create_app(
             raise HTTPException(502, f"model error: {exc}")
 
     @app.post("/api/script/revise")
-    def revise_script(body: ReviseIn, uid: int = Depends(current_user)):
+    def revise_script(body: ScriptReviseIn, uid: int = Depends(current_user)):
         if body.seconds not in spec.DURATIONS:
             raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
         try:

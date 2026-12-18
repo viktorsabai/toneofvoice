@@ -533,3 +533,14 @@ def test_rules_refs_idea_mode_and_done_flow():
     client.delete(f"/api/rules/{rid}", headers=H())
     client.delete(f"/api/refs/{refs[0]['id']}", headers=H())
     assert client.get("/api/rules", headers=H()).json()["rules"] == [] and client.get("/api/refs", headers=H()).json()["refs"] == []
+
+
+def test_script_endpoints(env):
+    client, llm, store = env
+    r = client.post("/api/script", headers=H(), json={"text": "мысль про бота", "seconds": 30})
+    assert r.status_code == 200, r.text
+    first = r.json()
+    for instr in ("short", "sharp", "hook", "сделай злее"):
+        r2 = client.post("/api/script/revise", headers=H(), json={"text": "мысль про бота", "draft": first["text"], "instruction": instr, "seconds": 45})
+        assert r2.status_code == 200, (instr, r2.text)
+        assert r2.json()["text"]
