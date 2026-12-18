@@ -145,3 +145,8 @@ def test_angle_note_is_not_part_of_text():
     assert roles == ["ХУК", "СУТЬ", "ТОЧКА"]
     assert scr.clean("УГОЛ: x\nТекст.") == "Текст."
     assert scr.parse("Угол зрения у меня другой.")[0] == ["Угол зрения у меня другой."]
+
+
+def test_dangling_line_is_flagged():
+    assert any("оборванные" in p for p in scr.problems("[ХУК] Я не знаю, как упростить, попробовал, но.\n[ТОЧКА] Всё.", "x"))
+    assert not any("оборванные" in p for p in scr.problems("[ХУК] Я попробовал, но не вышло.\n[ТОЧКА] Всё.", "x"))

@@ -140,6 +140,9 @@ def problems(out: str, source: str, min_words: int = 0, locked: list[str] | None
         found.append("потеряны зафиксированные строки, их нужно оставить дословно")
     if min_words and spec.wc(out) < min_words:
         found.append(f"слишком коротко: {spec.wc(out)} слов, нужно не меньше {min_words}. Добери только его собственными словами: договори его мысль простыми словами, вернись к хуку. Новых образов и мыслей не добавляй")
+    dangling = [ln for ln in parse(out)[0] if re.search(r"(?:^|[\s,])(?:но|и|а|что|чтобы|как|если|потому что|который|когда)[.…]?\s*$", ln.strip(), re.I)]
+    if dangling:
+        found.append("оборванные фразы, которые заканчиваются на союз: «" + dangling[0] + "». Каждая строка должна быть законченной мыслью")
     low, srcl = out.lower(), source.lower()
     pomp = sorted({w for w in _POMP if w in low and w not in srcl})
     if pomp:
