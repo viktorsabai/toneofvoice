@@ -1,0 +1,47 @@
+"""Настройки из переменных окружения."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _ids(raw: str) -> frozenset[int]:
+    out = set()
+    for part in raw.split(","):
+        part = part.strip()
+        if part:
+            out.add(int(part))
+    return frozenset(out)
+
+
+@dataclass(frozen=True)
+class Settings:
+    anthropic_model: str
+    db_path: Path
+    spec_dir: Path
+    words_per_second: float
+    bot_token: str
+    allowed_user_ids: frozenset[int]
+    dev_user_id: int | None
+    stt_base_url: str
+    stt_api_key: str
+    stt_model: str
+
+
+def load() -> Settings:
+    dev = os.environ.get("TOV_DEV_USER_ID", "").strip()
+    return Settings(
+        anthropic_model=os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
+        db_path=Path(os.environ.get("TOV_DB_PATH", ROOT / "data" / "tov.db")),
+        spec_dir=Path(os.environ.get("TOV_SPEC_DIR", ROOT / "spec")),
+        words_per_second=float(os.environ.get("WORDS_PER_SECOND", "2.7")),
+        bot_token=os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+        allowed_user_ids=_ids(os.environ.get("ALLOWED_USER_IDS", "")),
+        dev_user_id=int(dev) if dev else None,
+        stt_base_url=os.environ.get("STT_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
+        stt_api_key=os.environ.get("STT_API_KEY", ""),
+        stt_model=os.environ.get("STT_MODEL", "whisper-1"),
+    )

@@ -1,0 +1,167 @@
+"""HTTP API для мини-апа Telegram.
+
+Запуск: uvicorn tov.api:app --host 0.0.0.0 --port 8000
+Каждый запрос должен нести подписанные данные мини-апа в заголовке X-Tg-Init-Data.
+Пускаем только пользователей из ALLOWED_USER_IDS: иначе чужие потратят твой ключ API.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import config, spec
+from .config import Settings
+from .generate import Writer, anthropic_llm
+from .store import Store
+from .tg_auth import validate_init_data
+from .transcribe import transcribe as stt
+
+
+class UnderstandIn(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class GenerateIn(BaseModel):
+    text: str = Field(min_length=1)
+    mode: str
+    seconds: int
+    idea_id: int | None = None
+    avoid_text_ids: list[int] = []
+
+
+class ReviseIn(BaseModel):
+    instruction: str = Field(min_length=1)
+
+
+class MarkIn(BaseModel):
+    phrase: str = Field(min_length=1)
+    kind: str
+
+
+class IdeaIn(BaseModel):
+    title: str = Field(min_length=1)
+    raw_text: str = Field(min_length=1)
+    lane: str = ""
+
+
+Transcriber = Callable[[Settings, bytes, str], str]
+
+
+def create_app(
+    settings: Settings,
+    store: Store,
+    writer: Writer,
+    transcriber: Transcriber = stt,
+    webapp_dir: Path | None = None,
+) -> FastAPI:
+    app = FastAPI(title="Tone of voice")
+
+    def current_user(x_tg_init_data: str = Header(default="")) -> int:
+        if settings.dev_user_id is not None and not x_tg_init_data:
+            return settings.dev_user_id  # только для локальной отладки: TOV_DEV_USER_ID
+        try:
+            user = validate_init_data(x_tg_init_data, settings.bot_token)
+        except ValueError as exc:
+            raise HTTPException(401, f"unauthorized: {exc}")
+        uid = int(user["id"])
+        if uid not in settings.allowed_user_ids:
+            raise HTTPException(403, "this user is not allowed")
+        return uid
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True}
+
+    @app.post("/api/voice")
+    async def voice(file: UploadFile = File(...), uid: int = Depends(current_user)):
+        audio = await file.read()
+        if not audio:
+            raise HTTPException(400, "empty file")
+        try:
+            text = transcriber(settings, audio, file.filename or "voice.ogg")
+        except Exception as exc:  # сеть, ключ, формат: показываем причину
+            raise HTTPException(502, f"transcription failed: {exc}")
+        return {"text": text}
+
+    @app.post("/api/understand")
+    def understand(body: UnderstandIn, uid: int = Depends(current_user)):
+        u = writer.understand(body.text)
+        return {"summary": u.summary, "mode": u.mode, "reason": u.reason}
+
+    @app.post("/api/generate")
+    def generate(body: GenerateIn, uid: int = Depends(current_user)):
+        if body.mode not in spec.MODES:
+            raise HTTPException(422, f"mode must be one of {list(spec.MODES)}")
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        avoid = []
+        for tid in body.avoid_text_ids:
+            row = store.get_text(uid, tid)
+            if row:
+                avoid.append(row["body"])
+        g = writer.generate(uid, body.text, body.mode, body.seconds, avoid or None)
+        text_id = store.save_text(uid, body.mode, body.seconds, g.text, g.why, body.idea_id)
+        return {"id": text_id, "text": g.text, "why": g.why, "missing_facts": g.missing_facts}
+
+    @app.post("/api/texts/{text_id}/revise")
+    def revise(text_id: int, body: ReviseIn, uid: int = Depends(current_user)):
+        row = store.get_text(uid, text_id)
+        if not row:
+            raise HTTPException(404, "text not found")
+        g = writer.revise(uid, row, body.instruction)
+        new_id = store.save_text(uid, row["mode"], row["seconds"], g.text, g.why, row["idea_id"])
+        return {"id": new_id, "text": g.text, "why": g.why, "missing_facts": g.missing_facts}
+
+    @app.post("/api/texts/{text_id}/approve")
+    def approve(text_id: int, uid: int = Depends(current_user)):
+        if not store.approve_text(uid, text_id):
+            raise HTTPException(404, "text not found")
+        return {"ok": True}
+
+    @app.post("/api/marks")
+    def mark(body: MarkIn, uid: int = Depends(current_user)):
+        try:
+            store.add_mark(uid, body.phrase, body.kind)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return {"ok": True}
+
+    @app.get("/api/ideas")
+    def ideas(uid: int = Depends(current_user)):
+        return {"ideas": store.list_ideas(uid)}
+
+    @app.post("/api/ideas")
+    def add_idea(body: IdeaIn, uid: int = Depends(current_user)):
+        return {"id": store.add_idea(uid, body.title, body.raw_text, body.lane)}
+
+    @app.get("/api/ideas/{idea_id}")
+    def idea(idea_id: int, uid: int = Depends(current_user)):
+        row = store.get_idea(uid, idea_id)
+        if not row:
+            raise HTTPException(404, "idea not found")
+        return {**row, "texts": store.list_texts(uid, idea_id)}
+
+    if webapp_dir and webapp_dir.is_dir():
+        app.mount("/", StaticFiles(directory=webapp_dir, html=True), name="webapp")
+    return app
+
+
+def _default_app() -> FastAPI:
+    settings = config.load()
+    store = Store(settings.db_path)
+    writer = Writer(anthropic_llm(settings.anthropic_model), settings, store)
+    return create_app(settings, store, writer, webapp_dir=config.ROOT / "webapp")
+
+
+def __getattr__(name: str):
+    # uvicorn tov.api:app создаёт приложение при первом обращении, а не при импорте,
+    # чтобы тесты не требовали ключей.
+    if name == "app":
+        global app
+        app = _default_app()
+        return app
+    raise AttributeError(name)

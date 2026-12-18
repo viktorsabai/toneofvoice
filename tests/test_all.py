@@ -1,0 +1,222 @@
+import hashlib
+import hmac
+import json
+import time
+from pathlib import Path
+from urllib.parse import urlencode
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tov import spec
+from tov.api import create_app
+from tov.config import ROOT, Settings
+from tov.generate import Writer, parse_output, parse_understood
+from tov.store import Store
+from tov.tg_auth import validate_init_data
+
+TOKEN = "123456:TEST-TOKEN"
+
+
+def make_settings(**kw) -> Settings:
+    base = dict(
+        anthropic_model="test",
+        db_path=Path(":memory:"),
+        spec_dir=ROOT / "spec",
+        words_per_second=2.7,
+        bot_token=TOKEN,
+        allowed_user_ids=frozenset({42}),
+        dev_user_id=None,
+        stt_base_url="http://stt.invalid",
+        stt_api_key="x",
+        stt_model="m",
+    )
+    base.update(kw)
+    return Settings(**base)
+
+
+def sign(fields: dict, token: str = TOKEN) -> str:
+    check = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+    secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    fields = {**fields, "hash": hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()}
+    return urlencode(fields)
+
+
+def init_data(user_id=42, age=0, token=TOKEN) -> str:
+    return sign(
+        {"auth_date": str(int(time.time()) - age), "user": json.dumps({"id": user_id, "first_name": "V"})},
+        token,
+    )
+
+
+# --- проверка подписи Telegram ---
+def test_init_data_ok():
+    assert validate_init_data(init_data(), TOKEN)["id"] == 42
+
+
+def test_init_data_wrong_token():
+    with pytest.raises(ValueError):
+        validate_init_data(init_data(token="1:other"), TOKEN)
+
+
+def test_init_data_tampered():
+    tampered = init_data().replace("%22id%22%3A+42", "%22id%22%3A+43")
+    with pytest.raises(ValueError):
+        validate_init_data(tampered, TOKEN)
+
+
+def test_init_data_too_old():
+    with pytest.raises(ValueError):
+        validate_init_data(init_data(age=10 * 86400), TOKEN)
+
+
+def test_init_data_no_token_configured():
+    with pytest.raises(ValueError):
+        validate_init_data(init_data(), "")
+
+
+# --- спецификация и промпты ---
+def test_system_prompt_has_all_parts_and_marks():
+    s = spec.build_system_prompt(ROOT / "spec", "b", ["моя фраза"], ["чужая фраза"])
+    assert "Ядро голоса" in s
+    assert "Режим Б" in s and "Режим А" not in s
+    assert "Запреты" in s and "Образцы голоса" in s
+    assert "моя фраза" in s and "чужая фраза" in s
+
+
+def test_unknown_mode_rejected():
+    with pytest.raises(ValueError):
+        spec.build_system_prompt(ROOT / "spec", "x")
+
+
+def test_target_words_scale_with_duration():
+    lo15, hi15 = spec.target_words(15, 2.7)
+    lo45, hi45 = spec.target_words(45, 2.7)
+    assert lo15 < hi15 and lo45 > hi15
+
+
+def test_regenerate_message_contains_previous_versions_and_reset_instruction():
+    m = spec.build_user_message("мысль", 30, 2.7, ["про повара"])
+    assert "про повара" in m and "Забудь их полностью" in m
+    assert "Забудь" not in spec.build_user_message("мысль", 30, 2.7)
+
+
+# --- разбор ответов модели ---
+def test_parse_output_splits_why_and_finds_facts():
+    g = parse_output("Первая фраза. [ФАКТ: кейс клиента] Вторая.\nПОЧЕМУ ТАК: громкий тезис")
+    assert g.why == "громкий тезис"
+    assert g.text == "Первая фраза. [ФАКТ: кейс клиента] Вторая."
+    assert g.missing_facts == ["[ФАКТ: кейс клиента]"]
+
+
+def test_parse_output_without_why():
+    g = parse_output("Просто текст")
+    assert g.text == "Просто текст" and g.why == "" and g.missing_facts == []
+
+
+def test_parse_understood_maps_cyrillic_mode():
+    u = parse_understood("ПОНЯЛ: ты умный.\nРЕЖИМ: Г\nПРИЧИНА: есть история")
+    assert (u.mode, u.summary, u.reason) == ("g", "ты умный.", "есть история")
+
+
+def test_parse_understood_falls_back_to_g():
+    assert parse_understood("мусор").mode == "g"
+
+
+# --- хранилище ---
+def test_store_marks_and_status():
+    s = Store(":memory:")
+    s.add_mark(1, "чирикаю нормально", "own")
+    s.add_mark(1, "угадай, кто я", "foreign")
+    s.add_mark(1, "угадай, кто я", "own")  # перемаркировка
+    assert s.list_marks(1, "own") == ["чирикаю нормально", "угадай, кто я"]
+    assert s.list_marks(1, "foreign") == []
+    assert s.list_marks(2, "own") == []  # чужие данные не видны
+    with pytest.raises(ValueError):
+        s.add_mark(1, "x", "bad")
+
+
+def test_approve_marks_idea_done():
+    s = Store(":memory:")
+    idea = s.add_idea(1, "тема", "сырьё")
+    t = s.save_text(1, "g", 30, "текст", idea_id=idea)
+    assert s.approve_text(1, t)
+    assert s.get_idea(1, idea)["status"] == "done"
+    assert not s.approve_text(2, t)  # не свой текст
+
+
+# --- API ---
+class FakeLLM:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, system, user):
+        self.calls.append((system, user))
+        if system.startswith("Ты помогаешь Виктору"):
+            return "ПОНЯЛ: ты про текст.\nРЕЖИМ: г\nПРИЧИНА: личная история"
+        return "Текст ролика.\nПОЧЕМУ ТАК: тезис"
+
+
+@pytest.fixture
+def env():
+    settings = make_settings()
+    store = Store(":memory:")
+    llm = FakeLLM()
+    writer = Writer(llm, settings, store)
+    app = create_app(settings, store, writer, transcriber=lambda s, a, n: "расшифровка")
+    return TestClient(app), llm, store
+
+
+def H(uid=42):
+    return {"X-Tg-Init-Data": init_data(uid)}
+
+
+def test_api_requires_auth(env):
+    client, _, _ = env
+    assert client.get("/api/ideas").status_code == 401
+    assert client.get("/api/ideas", headers={"X-Tg-Init-Data": "hash=bad"}).status_code == 401
+
+
+def test_api_rejects_unlisted_user(env):
+    client, _, _ = env
+    assert client.get("/api/ideas", headers=H(uid=7)).status_code == 403
+
+
+def test_api_full_flow(env):
+    client, llm, store = env
+    assert client.post("/api/voice", headers=H(), files={"file": ("v.ogg", b"data")}).json() == {"text": "расшифровка"}
+
+    u = client.post("/api/understand", headers=H(), json={"text": "мысль"}).json()
+    assert u["mode"] == "g"
+
+    r1 = client.post("/api/generate", headers=H(), json={"text": "мысль", "mode": "g", "seconds": 30}).json()
+    assert r1["text"] == "Текст ролика." and r1["why"] == "тезис"
+
+    r2 = client.post(
+        "/api/generate",
+        headers=H(),
+        json={"text": "мысль", "mode": "g", "seconds": 30, "avoid_text_ids": [r1["id"]]},
+    ).json()
+    assert "Текст ролика." in llm.calls[-1][1] and "Забудь их полностью" in llm.calls[-1][1]
+    assert r2["id"] != r1["id"]
+
+    assert client.post("/api/marks", headers=H(), json={"phrase": "чирикаю", "kind": "own"}).status_code == 200
+    client.post(f"/api/texts/{r2['id']}/revise", headers=H(), json={"instruction": "короче"})
+    assert "чирикаю" in llm.calls[-1][0]  # отметки попадают в промпт
+    assert "короче" in llm.calls[-1][1]
+
+    assert client.post(f"/api/texts/{r2['id']}/approve", headers=H()).status_code == 200
+
+
+def test_api_validates_mode_and_seconds(env):
+    client, _, _ = env
+    bad_mode = client.post("/api/generate", headers=H(), json={"text": "x", "mode": "z", "seconds": 30})
+    bad_sec = client.post("/api/generate", headers=H(), json={"text": "x", "mode": "g", "seconds": 99})
+    assert bad_mode.status_code == 422 and bad_sec.status_code == 422
+
+
+def test_api_cannot_read_other_users_text(env):
+    client, _, store = env
+    tid = store.save_text(99, "g", 30, "чужой текст")
+    r = client.post(f"/api/texts/{tid}/revise", headers=H(), json={"instruction": "x"})
+    assert r.status_code == 404
