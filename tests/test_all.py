@@ -473,3 +473,27 @@ def test_arena_runs_models_and_reports_errors(monkeypatch):
     ids = [m["id"] for m in client.get("/api/arena/models", headers=H()).json()["models"]]
     assert "anthropic:claude-haiku-5-5" in ids
     assert client.post("/api/arena", headers=H(), json={"text": DICT, "models": ["anthropic:nope"]}).status_code == 422
+
+
+def test_extract_parser_tolerates_separators_and_models_without_variants_get_topped_up():
+    sents = spec.split_sentences(DICT)
+    for body in ("#3, #4", "#3 #4", "#3 + #4", "#3-#4", "3–4", "#3 / #4", "#3; #4"):
+        got = spec.parse_extract(f"ПОВОРОТ 1 (т): {body}", sents)["turn"]
+        assert got and got[0]["text"] == sents[2] + " " + sents[3], body
+    # одинаковые варианты схлопываются
+    assert len(spec.parse_extract("ХУК 1 (а): #2\nХУК 2 (б): #2\nХУК 3 (в): #3", sents)["hook"]) == 2
+    # недостающие варианты добираются его же фразами, все разные
+    topped = spec.top_up_variants([{"tone": "а", "text": sents[0]}], sents, "end")
+    assert len(topped) == 3 and len({v["text"] for v in topped}) == 3
+    # модель даёт один вариант на блок: перезапрос просит три, итог всё равно три разных
+    calls = []
+
+    def llm(system, user):
+        if system.startswith("Ты редактор-помощник"):
+            return ANALYSIS_FULL
+        calls.append(user)
+        return "\n".join(f"{t} 1 (т): #3" for t in ("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА"))
+
+    res = Writer(llm, make_settings(), Store(":memory:")).blocks(1, DICT, 30)
+    assert len(calls) == 3 and "НЕПОЛНЫЙ" in calls[1]
+    assert all(len({v["text"] for v in b["variants"]}) == 3 for b in res["blocks"])

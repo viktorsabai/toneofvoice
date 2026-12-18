@@ -389,26 +389,50 @@ def _norm_words(text: str) -> list[str]:
     return [w.lower().replace("ё", "е") for w in _WORD.findall(text)]
 
 
-def resolve_item(item: str, sentences: list[str]) -> tuple[str | None, int | None]:
-    """Элемент ответа модели в текст. Возвращает (текст, номер предложения или None для связки)."""
-    item = item.strip()
-    if item.startswith("~"):
-        bridge = item[1:].strip()
-        return (bridge, None) if bridge and len(bridge.split()) <= BRIDGE_MAX else (None, None)
-    m = re.match(r"^#?\s*(\d+)\s*(?:=\s*(.+))?$", item, re.DOTALL)
-    if not m:
-        return None, None
-    n = int(m.group(1))
-    if not 1 <= n <= len(sentences):
-        return None, None
+_SEP = re.compile(r"\s*(?:/|\+|;|\|)\s*")
+_NUMS = re.compile(r"#?\s*(\d+)(?:\s*(?:-|–|—|\.\.|до)\s*#?\s*(\d+))?")
+
+
+def _cut_or_whole(n: int, cut: str, sentences: list[str]) -> str:
     src = sentences[n - 1]
-    cut = (m.group(2) or "").strip().strip("«»\"")
+    cut = cut.strip().strip("«»\"")
     if cut:
         have = set(_norm_words(src))
         words = _norm_words(cut)
         if words and sum(w in have for w in words) / len(words) >= 0.85 and len(words) <= len(_norm_words(src)):
-            return cut, n
-    return src, n
+            return cut
+    return src
+
+
+def resolve_items(item: str, sentences: list[str]) -> list[tuple[str, int | None]]:
+    """Один элемент ответа модели в список (текст, номер предложения или None для связки).
+    Терпим к вариантам записи: «#3», «#3=подрезка», «#3, #4», «#3 #4», «#3-#5», «3–5», «~связка»."""
+    item = item.strip()
+    if not item:
+        return []
+    if item.startswith("~"):
+        bridge = item[1:].strip()
+        return [(bridge, None)] if bridge and len(bridge.split()) <= BRIDGE_MAX else []
+    m = re.match(r"^#?\s*(\d+)\s*=\s*(.+)$", item, re.DOTALL)
+    if m:
+        n = int(m.group(1))
+        return [(_cut_or_whole(n, m.group(2), sentences), n)] if 1 <= n <= len(sentences) else []
+    out: list[tuple[str, int | None]] = []
+    for a, b in _NUMS.findall(item):
+        lo = int(a)
+        hi = int(b) if b else lo
+        if hi < lo or hi - lo > 5:
+            hi = lo
+        for n in range(lo, hi + 1):
+            if 1 <= n <= len(sentences):
+                out.append((sentences[n - 1], n))
+    return out
+
+
+def resolve_item(item: str, sentences: list[str]) -> tuple[str | None, int | None]:
+    """Совместимость: первый элемент или (None, None)."""
+    r = resolve_items(item, sentences)
+    return r[0] if r else (None, None)
 
 
 def parse_extract(raw: str, sentences: list[str]) -> dict[str, list[dict]]:
@@ -418,19 +442,43 @@ def parse_extract(raw: str, sentences: list[str]) -> dict[str, list[dict]]:
         if not key:
             continue
         parts, used, bridges = [], set(), 0
-        for item in body.split(" / "):
-            text, n = resolve_item(item, sentences)
-            if text is None or (n is not None and n in used):
-                continue
-            if n is None:
-                bridges += 1
-                if bridges > 1:
+        for item in _SEP.split(body):
+            for text, n in resolve_items(item, sentences):
+                if n is not None and n in used:
                     continue
-            else:
-                used.add(n)
-            parts.append(text.strip())
-        if parts:
-            out[key].append({"tone": (tone or "").strip(), "text": " ".join(parts)})
+                if n is None:
+                    bridges += 1
+                    if bridges > 1:
+                        continue
+                else:
+                    used.add(n)
+                parts.append(text.strip())
+        text = " ".join(parts)
+        if text and all(v["text"] != text for v in out[key]):  # одинаковые варианты не плодим
+            out[key].append({"tone": (tone or "").strip(), "text": text})
+    return out
+
+
+def top_up_variants(variants: list[dict], sentences: list[str], key: str, want: int = 3) -> list[dict]:
+    """Если модель дала меньше трёх разных вариантов, добавляем детерминированные: окно предложений
+    блока, сдвинутое на одно. Это его слова по порядку, без выдумки."""
+    if len(variants) >= want or not sentences:
+        return variants
+    shares = {k: sh for k, _, sh in BLOCKS}
+    order = list(BLOCK_KEYS)
+    start = round(len(sentences) * sum(shares[k] for k in order[:order.index(key)]))
+    size = max(1, round(len(sentences) * shares[key]))
+    out = list(variants)
+    offsets = [0] + [d for k in range(1, len(sentences)) for d in (-k, k)]
+    for shift in offsets:
+        if len(out) >= want:
+            break
+        lo = start + shift
+        if lo < 0 or lo + size > len(sentences):
+            continue
+        text = " ".join(sentences[lo:lo + size])
+        if text and all(v["text"] != text for v in out):
+            out.append({"tone": "как сказал", "text": text})
     return out
 
 

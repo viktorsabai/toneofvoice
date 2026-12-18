@@ -264,7 +264,7 @@ class Writer:
         """Модель выбирает предложения диктовки, код собирает текст и проверяет, что слова только его.
         Короткий результат перезапрашивается, но только если в диктовке реально хватает материала."""
         best: dict[str, list[dict]] | None = None
-        best_gap = None
+        best_score = None
         prompt = user
         material = sum(len(x.split()) for x in sentences)
         for attempt in range(3):
@@ -272,24 +272,31 @@ class Writer:
             for key in need:
                 good = [v for v in parsed[key] if not spec.variant_problems(v["text"])]
                 parsed[key] = good or parsed[key]
-            if not any(parsed[k] for k in need):
-                continue
+            # чего не хватает: блоков вообще, вариантов (нужно три разных) и объёма
+            few = {k: len(parsed[k]) for k in need if len(parsed[k]) < 3}
             short = {}
             if words and material >= sum(words[k] for k in need) * 1.1:
                 short = spec.short_blocks(parsed, words, [k for k in need if parsed[k]])
-            gap = sum(words[k] - n for k, n in short.items()) if short else 0
-            if best is None or gap < best_gap:
-                best, best_gap = parsed, gap
-            if not short and all(parsed[k] for k in need):
+            score = (len(few) * 100) + sum(words[k] - n for k, n in short.items()) if words else len(few) * 100
+            if best is None or score < best_score:
+                best, best_score = parsed, score
+            if not few and not short:
                 break
+            extra = []
+            if few:
+                titles = {k: t for k, t, _ in spec.BLOCKS}
+                extra.append("ПРОШЛЫЙ ОТВЕТ НЕПОЛНЫЙ: " + ", ".join(f"{titles[k]}: {n} из 3 вариантов" for k, n in few.items())
+                             + ". Нужно ровно три РАЗНЫХ варианта на каждый блок (разный выбор предложений). "
+                               "Элементы одного варианта разделяй только символом / , например: #4 / #5.")
             if short:
-                prompt = user + "\n\n" + spec.shortfall_message(short, words)
+                extra.append(spec.shortfall_message(short, words))
+            prompt = user + "\n\n" + "\n".join(extra)
         best = best or {k: [] for k in need}
-        if not all(best.get(k) for k in need):  # модель так и не ответила по формату: собираем сами
-            fb = spec.fallback_blocks(sentences)
-            for k in need:
-                if not best.get(k):
-                    best[k] = fb[k]
+        fb = spec.fallback_blocks(sentences)
+        for k in need:  # модель не справилась: дополняем его же словами, чтобы было из чего выбирать
+            if not best.get(k):
+                best[k] = fb[k]
+            best[k] = spec.top_up_variants(best[k], sentences, k)
         return best
 
     def blocks(self, user_id: int, raw_thought: str, seconds: int, mood: str | None = None) -> dict:

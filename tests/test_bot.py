@@ -31,11 +31,11 @@ ANALYSIS = ("ПОНЯЛ: про бота\nРЕЖИМ: в\nПРИЧИНА: спо
 
 DICT = ("Умный анализирует и молчит. Тупой просто выкладывает ролик. Я собрал приложение для текста. "
         "Оно режет мою сбивчивую речь. Мне кажется, я просто гений. Клиенты приходят сами.")
-PICKS = {"ХУК": "#2", "ЗАВЯЗКА": "#1", "ПОВОРОТ": "#3 / #4", "КОНЦОВКА": "#5"}
+PICKS = {"ХУК": ("#2", "#5", "#1"), "ЗАВЯЗКА": ("#1", "#6", "#2"), "ПОВОРОТ": ("#3, #4", "#3", "#4"), "КОНЦОВКА": ("#5", "#6", "#1")}
 
 
 def blocks_reply():
-    return "\n".join(f"{t} {i} (подача {i}): {pick}" for t, pick in PICKS.items() for i in (1, 2, 3))
+    return "\n".join(f"{t} {i} (подача {i}): {p}" for t, picks in PICKS.items() for i, p in enumerate(picks, 1))
 
 
 def make():
@@ -104,7 +104,7 @@ def test_voice_to_reel_flow():
     # листаем хук, текст обновляется на месте
     bot.handle(cb([i for i in ids if i.endswith(":hook:n")][0]))
     assert store.get_reel(7, rid)["state"]["blocks"][0]["idx"] == 1
-    assert any(t.startswith("Тупой") for t, _ in tg.edited)
+    assert any(t.startswith("Мне кажется") for t, _ in tg.edited)
     # новые варианты и другое настроение для одного блока
     bot.handle(cb(f"r:{rid}:turn:m"))
     assert len(store.get_reel(7, rid)["state"]["blocks"][2]["variants"]) == 6
@@ -114,7 +114,7 @@ def test_voice_to_reel_flow():
     assert store.get_reel(7, rid)["state"]["blocks"][3]["mood"] == "dry"
     # склейка и «забрать»
     bot.handle(cb(f"s:{rid}"))
-    assert tg.sent[-1][0].startswith("Тупой")  # модель выдала слишком короткое, взята простая сборка
+    assert tg.sent[-1][0].startswith("Мне кажется")  # модель выдала слишком короткое, взята простая сборка
     bot.handle(cb(f"d:{rid}"))
     assert store.get_reel(7, rid)["status"] == "done"
 
