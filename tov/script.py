@@ -63,19 +63,55 @@ def build_revise(text: str, draft: str, instruction: str, seconds: int, wps: flo
             f"Верни полный обновлённый текст в том же формате. Длина около {lo}–{hi} слов, если правка не про длину.")
 
 
-def clean(raw: str) -> str:
-    """Оставляем только строки текста: без кавычек, маркеров и служебных меток."""
-    lines = []
+RESIZE = "Перепиши под новую длину"
+
+ROLES = ("ХУК", "СУТЬ", "ПОВОРОТ", "ТОЧКА")
+ROLE_TITLES = {"ХУК": "Хук", "СУТЬ": "Суть", "ПОВОРОТ": "Поворот", "ТОЧКА": "Точка"}
+_TAG = re.compile(r"^[\s>*_`#]*(?:\[\s*(ХУК|СУТЬ|ПОВОРОТ|ТОЧКА)\s*\]|(ХУК|СУТЬ|ПОВОРОТ|ТОЧКА)\s*:)\s*[:\-–—]?\s*", re.IGNORECASE)
+
+
+def parse(raw: str) -> tuple[list[str], list[str | None]]:
+    """Строки текста без кавычек и маркеров плюс роли, которые модель пометила тегами [ХУК]/[СУТЬ]/…"""
+    lines, roles = [], []
     for ln in raw.replace("\r", "").split("\n"):
+        role = None
+        m = _TAG.match(ln)
+        if m:
+            role, ln = (m.group(1) or m.group(2)).upper(), ln[m.end():]
         ln = re.sub(r"^[\s>*_`#\-–—•\d.)]+(?=\S)", "", ln).strip().strip("«»\"'*_` ")
         if re.match(r"^(хук|текст|рилс|вот|готово)\b.{0,12}:\s*$", ln, re.I):
             continue
         if ln:
             lines.append(ln)
-    return "\n".join(lines)
+            roles.append(role)
+    return lines, roles
 
 
-RESIZE = "Перепиши под новую длину"
+def fill_roles(roles: list[str | None], n: int) -> list[str]:
+    """Недостающие роли по позиции: первая строка хук, последняя точка, остальное суть. Лишние хуки и точки гасим."""
+    r = list(roles[:n]) + [None] * (n - len(roles))
+    out = []
+    for i, x in enumerate(r):
+        if i == 0:
+            out.append("ХУК")
+        elif i == n - 1 and n > 1:
+            out.append("ТОЧКА")
+        elif x in ("СУТЬ", "ПОВОРОТ"):
+            out.append(x)
+        else:
+            out.append("СУТЬ")
+    return out
+
+
+def clean(raw: str) -> str:
+    return "\n".join(parse(raw)[0])
+
+
+def tagged(draft: str, roles: list[str] | None) -> str:
+    lines = draft.split("\n")
+    if not roles or len(roles) != len(lines):
+        return draft
+    return "\n".join(f"[{r}] {ln}" for r, ln in zip(roles, lines))
 
 
 def lost_locked(out: str, locked: list[str]) -> list[str]:

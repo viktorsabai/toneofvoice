@@ -227,6 +227,10 @@
   .script p.h { font-size:25px; line-height:1.25; font-weight:700; letter-spacing:-.02em; margin-bottom:16px; }
   .script p { position:relative; cursor:pointer; border-radius:10px; padding:2px 34px 2px 8px; margin-left:-8px; margin-right:-8px; transition:background .2s; }
   .script p.lk { background:var(--soft); }
+  .script p.cur { box-shadow:inset 0 0 0 1.5px var(--ink); }
+  .script p .rl { display:block; font-size:10px; margin:0 0 1px; opacity:.55; }
+  .ltb { display:flex; gap:8px; margin:-4px 0 14px; }
+  .ltb .ib { width:44px; height:40px; } .ltb .ib svg { width:20px; height:20px; } .ltb .ib.on { background:var(--ink); color:var(--bg); }
   .script p .lki { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:18px; height:18px; opacity:0; transition:opacity .2s; }
   .script p.lk .lki { opacity:.85; }
   @keyframes line { from { opacity:0; transform:translateY(8px); filter:blur(4px); } to { opacity:1; transform:none; filter:none; } }
@@ -370,7 +374,7 @@ const IC = {
   lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>', check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
   merge:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
-  refresh:'<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>', pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   lockon:'<rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   list:'<path d="M4 6h16M4 12h16M4 18h10"/>', mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -837,10 +841,10 @@ async function miniMic(btn, onText) {
 
 /* ---------- продюсер: решение, спор, сценарий ---------- */
 const WAIT = ['Слушаю, что ты там наговорил…', 'Выкидываю лишнее…', 'Ищу, где тут мысль…', 'Ставлю хук…', 'Режу на дыхание…'];
-S.dictation = ''; S.script = null; S.busy = false; S.locked = new Set(); let waitT = null;
+S.dictation = ''; S.script = null; S.busy = false; S.locked = new Set(); S.sel = null; S.target = null; let waitT = null;
 const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 async function startProducer(text) {
-  S.dictation = text; S.script = null; S.locked = new Set(); go(2);
+  S.dictation = text; S.script = null; S.locked = new Set(); S.sel = null; S.target = null; go(2);
   await runScript('/api/script', { text, seconds: S.seconds });
 }
 async function runScript(path, json) {
@@ -860,24 +864,45 @@ function renderScript() {
   } else tag.textContent = '≈ ' + S.script.seconds + ' с · ' + S.script.words + ' слов';
   const d = E('div', 'script' + (S.fresh && !S.busy ? ' fresh' : '')); if (S.busy) d.style.opacity = .4;
   const fresh = S.fresh && !S.busy; if (fresh) S.fresh = false;
-  S.script.text.split('\n').forEach((ln, i) => {
-    const p = E('p', (i ? '' : 'h') + (S.locked.has(ln) ? ' lk' : ''), ln); p.insertAdjacentHTML('beforeend', '<span class="lki">' + ic('lock') + '</span>');
-    p.onclick = () => { if (S.busy) return; hap(); S.locked.has(ln) ? S.locked.delete(ln) : S.locked.add(ln); renderScript(); };
+  const RT = { 'ХУК': 'Хук', 'СУТЬ': 'Суть', 'ПОВОРОТ': 'Поворот', 'ТОЧКА': 'Точка' };
+  const lines = S.script.text.split('\n');
+  lines.forEach((ln, i) => {
+    const sel = S.sel === i, lk = S.locked.has(ln);
+    const p = E('p', (i ? '' : 'h') + (lk ? ' lk' : '') + (sel ? ' cur' : ''));
+    p.append(E('span', 'rl mono', RT[(S.script.roles || [])[i]] || ''), document.createTextNode(ln));
+    p.insertAdjacentHTML('beforeend', '<span class="lki">' + ic('lock') + '</span>');
+    p.onclick = () => { if (S.busy) return; hap(); S.sel = sel ? null : i; renderScript(); };
     if (fresh) p.style.animationDelay = (i * 110) + 'ms';
     d.append(p);
+    if (sel) {
+      const tb = E('div', 'ltb');
+      const mk = (icon, label, fn, on) => { const b = E('button', 'ib' + (on ? ' on' : '')); b.innerHTML = ic(icon); b.setAttribute('aria-label', label); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
+      tb.append(
+        mk('lock', lk ? 'Снять фиксацию' : 'Зафиксировать', () => { hap(); lk ? S.locked.delete(ln) : S.locked.add(ln); renderScript(); }, lk),
+        mk('refresh', 'Другой вариант этой строки', () => lineRevise(i, '')),
+        mk('pencil', 'Поправить эту строку', () => { S.target = i; $('dArgue').placeholder = 'Что поправить в этой строке?'; $('dArgue').focus(); }));
+      d.append(tb);
+    }
   });
   body.append(d);
-  const h = E('div', 'lkhint', S.locked.size ? 'Зафиксировано строк: ' + S.locked.size + '. Их я не трону.' : 'Нажми на строку, чтобы зафиксировать её.'); body.append(h);
+  if (S.target == null) $('dArgue').placeholder = 'Поправь своими словами…';
+  const h = E('div', 'lkhint', S.locked.size ? 'Зафиксировано строк: ' + S.locked.size + '. Их я не трону.' : 'Нажми на строку: зафиксировать, другой вариант или поправить.'); body.append(h);
 }
+async function lineRevise(i, instr) {
+  if (S.busy || !S.script) return; hap();
+  await runScript('/api/script/line', { text: S.dictation, draft: S.script.text, roles: S.script.roles || [], index: i, instruction: instr, seconds: S.seconds });
+  S.target = null; S.sel = null; keepLocks(); renderScript();
+}
+function keepLocks() { const now = new Set(S.script.text.split('\n')); S.locked = new Set([...S.locked].filter(l => now.has(l))); }
 async function refine(instr) {
   if (S.busy || !S.script || !instr) return; hap();
   if (instr === 'hook') S.locked.delete(S.script.text.split('\n')[0]);  // новый хук и зафиксированный хук друг другу мешают
   const lines = S.script.text.split('\n');
-  await runScript('/api/script/revise', { text: S.dictation, draft: S.script.text, instruction: instr, seconds: S.seconds, locked: lines.filter(l => S.locked.has(l)) });
-  const now = new Set(S.script.text.split('\n')); S.locked = new Set([...S.locked].filter(l => now.has(l))); renderScript();
+  await runScript('/api/script/revise', { text: S.dictation, draft: S.script.text, roles: S.script.roles || [], instruction: instr, seconds: S.seconds, locked: lines.filter(l => S.locked.has(l)) });
+  S.sel = null; S.target = null; keepLocks(); renderScript();
 }
 document.querySelectorAll('.quick .qbtn').forEach(b => b.onclick = () => refine(b.dataset.q));
-function sendArgue() { const t = $('dArgue').value.trim(); if (!t) return; $('dArgue').value = ''; refine(t); }
+function sendArgue() { const t = $('dArgue').value.trim(); if (!t) return; $('dArgue').value = ''; S.target != null ? lineRevise(S.target, t) : refine(t); }
 $('dSend').onclick = sendArgue;
 $('dArgue').onkeydown = e => { if (e.key === 'Enter') sendArgue(); };
 $('dMic').onclick = () => miniMic($('dMic'), t => { $('dArgue').value = (($('dArgue').value + ' ') + t).trim(); sendArgue(); });

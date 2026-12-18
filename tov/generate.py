@@ -399,37 +399,55 @@ class Writer:
             rules=[r["body"] for r in self.store.list_rules(user_id)],
         )
 
-    def _script_ask(self, user_id: int, user_msg: str, source: str, min_words: int = 0, locked: list[str] | None = None, draft: str = "") -> str:
+    def _script_ask(self, user_id: int, user_msg: str, source: str, min_words: int = 0,
+                    locked: list[str] | None = None, draft: str = "") -> tuple[str, list[str]]:
         system = self._script_system(user_id)
-        out = scr.clean(self.llm(system, user_msg))
+        lines, roles = scr.parse(self.llm(system, user_msg))
+        out = "\n".join(lines)
         bad = scr.problems(out, source, min_words, locked) if out else ["пусто"]
         if bad:  # один повтор с конкретной претензией, дальше берём что есть
-            again = scr.clean(self.llm(system, user_msg + "\n\nПРОШЛАЯ ПОПЫТКА НЕ ПОДОШЛА: " + ", ".join(bad)
-                                       + ". Исправь это. Только «я», никаких «мы», цифры только из диктовки."))
+            l2, r2 = scr.parse(self.llm(system, user_msg + "\n\nПРОШЛАЯ ПОПЫТКА НЕ ПОДОШЛА: " + ", ".join(bad)
+                                        + ". Исправь это. Только «я», никаких «мы», цифры только из диктовки."))
+            again = "\n".join(l2)
             nb = len(scr.problems(again, source, min_words, locked)) if again else 99
             if again and (nb < len(bad) or (nb == len(bad) and spec.wc(again) >= spec.wc(out))):
-                out = again
+                lines, roles, out = l2, r2, again
         if not out:
             raise RuntimeError("модель вернула пустой текст, попробуй ещё раз")
         if locked:
-            out = scr.restore_locked(out, draft, locked)
-        return out
+            restored = scr.restore_locked(out, draft, locked)
+            if restored != out:
+                out, lines, roles = restored, restored.split("\n"), []
+        return out, scr.fill_roles(roles, len(lines))
 
     def script(self, user_id: int, text: str, seconds: int) -> dict:
         lo = scr.target(seconds, self.settings.words_per_second)[0]
-        out = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text, int(lo * 0.8))
-        return self._script_result(out)
+        out, roles = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text, int(lo * 0.8))
+        return self._script_result(out, roles)
 
     def rewrite_script(self, user_id: int, text: str, draft: str, instruction: str, seconds: int,
-                       locked: list[str] | None = None) -> dict:
+                       locked: list[str] | None = None, roles: list[str] | None = None) -> dict:
         instruction = scr.QUICK.get(instruction, instruction)
         lo = scr.target(seconds, self.settings.words_per_second)[0]
         have = {ln.strip() for ln in draft.split("\n")}
         locked = [x.strip() for x in (locked or []) if x.strip() and x.strip() in have]  # только то, что реально есть в тексте
-        out = self._script_ask(user_id, scr.build_revise(text, draft, instruction, seconds, self.settings.words_per_second, locked), text,
-                               int(lo * 0.8) if instruction.startswith(scr.RESIZE) else 0, locked, draft)
-        return self._script_result(out)
+        msg = scr.build_revise(text, scr.tagged(draft, roles), instruction, seconds, self.settings.words_per_second, locked)
+        out, new_roles = self._script_ask(user_id, msg, text, int(lo * 0.8) if instruction.startswith(scr.RESIZE) else 0, locked, draft)
+        return self._script_result(out, new_roles)
 
-    def _script_result(self, out: str) -> dict:
+    def rewrite_line(self, user_id: int, text: str, draft: str, index: int, instruction: str, seconds: int,
+                     roles: list[str] | None = None) -> dict:
+        """Правка одной строки: все остальные фиксируются, поэтому код гарантирует, что они не изменятся."""
+        lines = draft.split("\n")
+        if not 0 <= index < len(lines):
+            raise ValueError("нет такой строки")
+        role = scr.ROLE_TITLES.get((roles or [""] * len(lines))[index] if roles and len(roles) == len(lines) else "", "строка")
+        ask = (f"Перепиши ТОЛЬКО строку №{index + 1} ({role}): «{lines[index]}». "
+               + (instruction.strip() or "Дай другой вариант: иной приём, тот же смысл.")
+               + " Остальные строки оставь дословно.")
+        locked = [ln for j, ln in enumerate(lines) if j != index and ln.strip() != lines[index].strip()]
+        return self.rewrite_script(user_id, text, draft, ask, seconds, locked, roles)
+
+    def _script_result(self, out: str, roles: list[str]) -> dict:
         n = spec.wc(out)
-        return {"text": out, "words": n, "seconds": round(n / self.settings.words_per_second)}
+        return {"text": out, "roles": roles, "words": n, "seconds": round(n / self.settings.words_per_second)}

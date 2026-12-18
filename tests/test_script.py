@@ -107,3 +107,22 @@ def test_reel_title_is_clean():
     t = reel_title("короче у меня история про умного и тупого блогера")
     assert not t.lower().startswith("короче") and t.endswith("…") and not t.rstrip("…").endswith((" и", " про"))
     assert reel_title("миграция и изоляция") == "миграция и изоляция"
+
+
+def test_parse_roles_and_no_false_tags():
+    lines, roles = scr.parse("[ХУК] Хук остаётся.\n[СУТЬ] Суть дела.\n[ПОВОРОТ] А на деле иначе.\n[ТОЧКА] Вот и всё.")
+    assert lines[0] == "Хук остаётся." and roles == ["ХУК", "СУТЬ", "ПОВОРОТ", "ТОЧКА"]
+    lines, roles = scr.parse("Хук остаётся.\nСуть дела.")  # слово «Хук» без скобок и двоеточия не тег
+    assert lines[0] == "Хук остаётся." and roles == [None, None]
+    assert scr.fill_roles(roles, 2) == ["ХУК", "ТОЧКА"]
+    assert scr.fill_roles(["ХУК", "ХУК", "ПОВОРОТ", "СУТЬ"], 4) == ["ХУК", "СУТЬ", "ПОВОРОТ", "ТОЧКА"]
+
+
+def test_rewrite_line_locks_everything_else():
+    draft = "Хук.\nСередина один.\nСередина два.\nТочка."
+    w, calls = make(["[ХУК] Хук.\n[СУТЬ] Совсем другая середина.\n[СУТЬ] Лишняя строка.\n[ТОЧКА] Точка."])
+    res = w.rewrite_line(7, "исходник", draft, 1, "", 30, roles=["ХУК", "СУТЬ", "СУТЬ", "ТОЧКА"])
+    lines = res["text"].split("\n")
+    assert "ЗАФИКСИРОВАННЫЕ СТРОКИ" in calls[0][1] and "Середина один." in calls[0][1] and "ТОЛЬКО строку №2 (Суть)" in calls[0][1]
+    assert "Хук." in lines and "Точка." in lines and "Середина два." in lines  # остальные вернулись на место
+    assert len(res["roles"]) == len(lines) and res["roles"][0] == "ХУК"

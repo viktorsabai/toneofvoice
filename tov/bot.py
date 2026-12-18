@@ -268,7 +268,7 @@ class Bot:
             return
         self.tg.typing(chat_id)
         seconds = seconds or cur["seconds"]
-        res = self.writer.rewrite_script(uid, idea["raw_text"], cur["res"]["text"], instruction, seconds)
+        res = self.writer.rewrite_script(uid, idea["raw_text"], cur["res"]["text"], instruction, seconds, None, cur["res"].get("roles"))
         self._save_script(uid, idea_id, res, seconds)
         self._send_script(uid, chat_id, idea_id, res, seconds, mid)
 
