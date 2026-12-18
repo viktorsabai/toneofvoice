@@ -268,6 +268,13 @@
   .tgt button { width:26px; height:26px; background:none; border:0; color:var(--mute); padding:0; display:grid; place-items:center; } .tgt svg { width:12px; height:12px; }
   #s2 { padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
   .lkrow, .lkrow span { white-space:nowrap; } .lkrow svg { width:18px; height:18px; flex:none; }
+  .rs { margin:14px 0; } .rs .rh { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:600; } .rs .rh b { font-size:20px; }
+  .rs .rb { height:6px; border-radius:3px; background:var(--soft); margin:6px 0 5px; overflow:hidden; } .rs .rb i { display:block; height:100%; border-radius:3px; background:var(--ink); }
+  .rs .rb i.lo { background:#c0261b; } .rs .rb i.hi { background:var(--warm); }
+  .rs small { display:block; font-size:14px; line-height:1.4; color:var(--mute); }
+  .rv { font-size:19px; font-weight:600; line-height:1.3; letter-spacing:-.01em; margin:4px 0 8px; }
+  .rr { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 4px; } .rr span { font-size:13px; padding:7px 12px; border-radius:999px; border:1px solid var(--line); } .rr b { font-weight:600; }
+  .rfix { margin-top:18px; padding:14px; border-radius:14px; background:var(--soft); font-size:15px; line-height:1.45; } .rfix .mono { margin:0 0 6px; display:block; }
   .tones { display:flex; flex-wrap:wrap; gap:8px; }
   .lkrow { display:flex; justify-content:space-between; align-items:center; margin-top:20px; padding:4px 4px 4px 14px; border:1px solid var(--line); border-radius:12px; min-height:48px; font-size:15px; }
   .lkrow button { background:none; border:0; color:var(--mute); font:600 15px inherit; min-height:44px; padding:0 14px; }
@@ -292,7 +299,7 @@
 <div id="app">
   <div class="top">
     <button id="back" aria-label="Назад" style="visibility:hidden"><svg style="width:26px;height:26px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="ib acc" id="gen" data-ic="copy" aria-label="Скопировать текст" style="visibility:hidden"></button>
+    <div style="display:flex;gap:8px"><button class="ib" id="rate" data-ic="gauge" aria-label="Оценить как продюсер" style="visibility:hidden"></button><button class="ib acc" id="gen" data-ic="copy" aria-label="Скопировать текст" style="visibility:hidden"></button></div>
   </div>
 
   <section class="screen on tabbed" id="s1">
@@ -324,6 +331,8 @@
     <div class="tgt" id="tgt"><span id="tgtT"></span><button id="tgtX" aria-label="Отменить правку строки" data-ic="x"></button></div>
     <div class="askrow"><button class="ib" id="tune" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
   </div>
+
+  <div class="sheet-bg" id="rateBg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="rateBody"></div></div></div>
 
   <div class="sheet-bg" id="tuneBg"><div class="sheet" role="dialog" aria-modal="true">
     <div class="grab"></div>
@@ -418,7 +427,7 @@ const IC = {
   lockon:'<rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   list:'<path d="M4 6h16M4 12h16M4 18h10"/>', mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
-  sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  gauge:'<path d="M5 20V11M12 20V4M19 20v-6"/>', sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
 };
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = ic(e.dataset.ic));
@@ -888,7 +897,7 @@ const nwords = t => (t.match(/\S+/g) || []).length;
 function dockState() {
   const on = S.step === 2 && !!S.script;
   $('dock').classList.toggle('on', on);
-  $('gen').style.visibility = on && !S.busy ? 'visible' : 'hidden';
+  $('gen').style.visibility = on && !S.busy ? 'visible' : 'hidden'; $('rate').style.visibility = on && !S.busy ? 'visible' : 'hidden';
 }
 async function startProducer(text) {
   S.dictation = text; S.script = null; S.locked = new Set(); S.sel = null; S.target = null; S.pend = null; go(2);
@@ -980,6 +989,23 @@ $('tgtX').onclick = () => { S.target = null; renderScript(); };
 function openTune() { hap(); const n = S.locked.size; $('lkN').innerHTML = ic('lock') + ' Зафиксировано: ' + n; $('lkN').style.cssText = 'display:flex;gap:10px;align-items:center'; $('lkClear').style.visibility = n ? 'visible' : 'hidden'; $('tuneBg').classList.add('on'); }
 function closeTune() { $('tuneBg').classList.remove('on'); }
 $('tune').onclick = openTune;
+/* оценка как SMM-продюсер */
+function closeRate() { $('rateBg').classList.remove('on'); }
+$('rateBg').onclick = e => { if (e.target === $('rateBg')) closeRate(); };
+$('rate').onclick = async () => {
+  if (!S.script || S.busy) return; hap(); const body = $('rateBody'); $('rateBg').classList.add('on');
+  body.innerHTML = '<span class="mono">Продюсер смотрит</span><div class="skel" style="margin-top:14px"><i></i><i></i><i></i><i></i></div>';
+  try {
+    const r = await api('/api/script/rate', { method: 'POST', json: { text: S.script.text, seconds: S.seconds } });
+    body.innerHTML = '';
+    body.append(E('span', 'mono', 'Оценка продюсера · по тексту, ориентир'), E('div', 'rv', r.verdict));
+    r.scores.forEach(x => { const d = E('div', 'rs'); d.innerHTML = '<div class="rh"><span></span><b></b></div><div class="rb"><i></i></div><small></small>'; d.querySelector('span').textContent = x.title; d.querySelector('b').textContent = x.score + '/10'; const f = d.querySelector('i'); f.style.width = x.score * 10 + '%'; f.className = x.score <= 4 ? 'lo' : x.score >= 8 ? 'hi' : ''; d.querySelector('small').textContent = x.note; body.append(d); });
+    const rr = E('div', 'rr'); r.reach.forEach(x => { const sp = E('span'); sp.innerHTML = x.title + ': <b></b>'; sp.querySelector('b').textContent = x.value; rr.append(sp); }); body.append(rr);
+    const fx = E('div', 'rfix'); fx.append(E('span', 'mono', 'Главная правка'), E('div', null, r.fix));
+    const go = E('button', 'qbtn', 'Исправить это'); go.style.marginTop = '12px'; go.onclick = () => { closeRate(); refine(r.fix); };
+    fx.append(go); body.append(fx);
+  } catch (e) { closeRate(); toast(e.message, true); }
+};
 $('tuneBg').onclick = e => { if (e.target === $('tuneBg')) closeTune(); };
 $('lkClear').onclick = () => { S.locked = new Set(); hap(); closeTune(); renderScript(); };
 $('gen').onclick = async () => {
