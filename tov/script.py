@@ -15,9 +15,16 @@ QUICK = {
 _DIGITS = re.compile(r"\d+")
 
 
+def _voice(spec_dir: Path) -> str:
+    """Правила голоса без вводного абзаца про «сборку из слов»: он относился к прошлому, извлекающему режиму."""
+    text = (spec_dir / "voice.md").read_text("utf-8").strip()
+    i = text.find("## ")
+    return "# Голос Виктора\n\n" + text[i:] if i >= 0 else text
+
+
 def system_prompt(spec_dir: Path, own_phrases=(), foreign_phrases=(), rules=()) -> str:
     parts = [(spec_dir / "script.md").read_text("utf-8").strip(),
-             (spec_dir / "voice.md").read_text("utf-8").strip(),
+             _voice(spec_dir),
              (spec_dir / "bans.md").read_text("utf-8").strip()]
     if rules:
         parts.append("## Его правила\n" + "\n".join(f"- {r}" for r in rules))
