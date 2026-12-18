@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import producer, spec
+from . import script as scr, spec
 from .config import Settings
 from .store import Store
 
@@ -390,40 +390,37 @@ class Writer:
         return parse_output(self.llm(system, user))
 
     # --- продюсер: решение по мысли, спор, память ---
-    def _producer_ctx(self, user_id: int) -> tuple[str, list[dict], list[str]]:
-        self.ensure_seed_cases(user_id)
-        cases = self.store.list_cases(user_id)
-        cfg = producer.settings_from_prefs(self.store.get_prefs(user_id))
-        ctx = producer.context_block(
-            cases=cases,
+    # --- один проход: диктовка -> готовый текст ---
+    def _script_system(self, user_id: int) -> str:
+        return scr.system_prompt(
+            self.settings.spec_dir,
+            own_phrases=self.store.list_marks(user_id, "own"),
+            foreign_phrases=self.store.list_marks(user_id, "foreign"),
             rules=[r["body"] for r in self.store.list_rules(user_id)],
-            refs=[r["body"] for r in self.store.list_refs(user_id, 3)],
-            decisions=self.store.recent_decisions(user_id),
-            cfg=cfg,
-            own=self.store.list_marks(user_id, "own"),
-            foreign=self.store.list_marks(user_id, "foreign"),
         )
-        return ctx, cases, cfg.formats
 
-    def ensure_seed_cases(self, user_id: int) -> None:
-        prefs = self.store.get_prefs(user_id)
-        if prefs.get("cases_seeded") or self.store.list_cases(user_id):
-            return
-        for title, body in producer.SEED_CASES:
-            self.store.add_case(user_id, title, body)
-        self.store.set_pref(user_id, "cases_seeded", "1")
+    def _script_ask(self, user_id: int, user_msg: str, source: str) -> str:
+        system = self._script_system(user_id)
+        out = scr.clean(self.llm(system, user_msg))
+        bad = scr.problems(out, source) if out else ["пусто"]
+        if bad:  # один повтор с конкретной претензией, дальше берём что есть
+            again = scr.clean(self.llm(system, user_msg + "\n\nПРОШЛАЯ ПОПЫТКА НЕ ПОДОШЛА: " + ", ".join(bad)
+                                       + ". Исправь это. Только «я», никаких «мы», цифры только из диктовки."))
+            if again and len(scr.problems(again, source)) <= len(bad):
+                out = again
+        if not out:
+            raise RuntimeError("модель вернула пустой текст, попробуй ещё раз")
+        return out
 
-    def decide(self, user_id: int, text: str, seconds: int) -> dict:
-        ctx, cases, enabled = self._producer_ctx(user_id)
-        system = producer.system_prompt(self.settings.spec_dir)
-        raw = self.llm(system, producer.build_decide_message(text, ctx, seconds))
-        card = producer.parse_card(raw, cases=cases, enabled=enabled, seconds=seconds)
-        if card["mode"] != "разговор" and not card["hook"] and not card["thought"]:
-            raise RuntimeError("продюсер не дал решения, попробуй сказать иначе")
-        return card
+    def script(self, user_id: int, text: str, seconds: int) -> dict:
+        out = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text)
+        return self._script_result(out)
 
-    def argue(self, user_id: int, text: str, card: dict, instruction: str, seconds: int) -> dict:
-        ctx, cases, enabled = self._producer_ctx(user_id)
-        system = producer.system_prompt(self.settings.spec_dir)
-        raw = self.llm(system, producer.build_argue_message(text, ctx, card, instruction, seconds))
-        return producer.parse_card(raw, cases=cases, enabled=enabled, seconds=seconds)
+    def rewrite_script(self, user_id: int, text: str, draft: str, instruction: str, seconds: int) -> dict:
+        instruction = scr.QUICK.get(instruction, instruction)
+        out = self._script_ask(user_id, scr.build_revise(text, draft, instruction, seconds, self.settings.words_per_second), text)
+        return self._script_result(out)
+
+    def _script_result(self, out: str) -> dict:
+        n = spec.wc(out)
+        return {"text": out, "words": n, "seconds": round(n / self.settings.words_per_second)}

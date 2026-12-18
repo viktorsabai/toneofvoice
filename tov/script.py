@@ -1,0 +1,75 @@
+"""Один проход: хаотичная диктовка -> готовый текст рилса. Без карточек, пруфов и вопросов."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import spec
+
+QUICK = {
+    "short": "Сократи примерно на треть. Оставь только то, без чего мысль не держится. Хук оставь, если он сильный.",
+    "sharp": "Сделай жёстче и суше: убери смягчения и воду, фразы короче и прямее, ирония если есть сухая.",
+    "hook": "Замени только первую строку на другой хук (иной по приёму, не перефраз прежнего). Остальной текст не трогай.",
+}
+
+_DIGITS = re.compile(r"\d+")
+
+
+def _voice(spec_dir: Path) -> str:
+    """Правила голоса без вводного абзаца про «сборку из слов»: он относился к прошлому, извлекающему режиму."""
+    text = (spec_dir / "voice.md").read_text("utf-8").strip()
+    i = text.find("## ")
+    return "# Голос Виктора\n\n" + text[i:] if i >= 0 else text
+
+
+def system_prompt(spec_dir: Path, own_phrases=(), foreign_phrases=(), rules=()) -> str:
+    parts = [(spec_dir / "script.md").read_text("utf-8").strip(),
+             _voice(spec_dir),
+             (spec_dir / "bans.md").read_text("utf-8").strip()]
+    if rules:
+        parts.append("## Его правила\n" + "\n".join(f"- {r}" for r in rules))
+    if own_phrases:
+        parts.append("## Фразы, которые он отметил как «моё» (манера, не вставлять без повода)\n" + "\n".join(f"- {p}" for p in list(own_phrases)[:15]))
+    if foreign_phrases:
+        parts.append("## Фразы, которые он отметил как «чужое», так не писать\n" + "\n".join(f"- {p}" for p in list(foreign_phrases)[:15]))
+    return "\n\n".join(parts)
+
+
+def target(seconds: int, wps: float) -> tuple[int, int]:
+    lo, hi = spec.target_words(seconds, wps)
+    return lo, hi
+
+
+def build_message(text: str, seconds: int, wps: float) -> str:
+    lo, hi = target(seconds, wps)
+    return (f"ДИКТОВКА ВИКТОРА (сырая речь):\n{text.strip()}\n\n"
+            f"ДЛИНА: рилс на {seconds} секунд, это {lo}–{hi} слов. Если материала в диктовке меньше, "
+            "напиши короче, но не выдумывай и не растягивай.")
+
+
+def build_revise(text: str, draft: str, instruction: str, seconds: int, wps: float) -> str:
+    lo, hi = target(seconds, wps)
+    return (f"ДИКТОВКА ВИКТОРА (сырая речь, источник слов и смысла):\n{text.strip()}\n\n"
+            f"ТЕКУЩИЙ ТЕКСТ РИЛСА:\n{draft.strip()}\n\n"
+            f"ПРАВКА ОТ ВИКТОРА: {instruction.strip()}\n\n"
+            f"Верни полный обновлённый текст в том же формате. Длина около {lo}–{hi} слов, если правка не про длину.")
+
+
+def clean(raw: str) -> str:
+    """Оставляем только строки текста: без кавычек, маркеров и служебных меток."""
+    lines = []
+    for ln in raw.replace("\r", "").split("\n"):
+        ln = re.sub(r"^[\s>*_`#\-–—•\d.)]+(?=\S)", "", ln).strip().strip("«»\"'*_` ")
+        if re.match(r"^(хук|текст|рилс|вот|готово)\b.{0,12}:\s*$", ln, re.I):
+            continue
+        if ln:
+            lines.append(ln)
+    return "\n".join(lines)
+
+
+def problems(out: str, source: str) -> list[str]:
+    found = list(spec.variant_problems(out))
+    src = set(_DIGITS.findall(source))
+    if any(d not in src for d in _DIGITS.findall(out)):
+        found.append("выдуманные цифры")
+    return found
