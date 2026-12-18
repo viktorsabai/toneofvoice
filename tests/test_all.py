@@ -228,7 +228,7 @@ def test_check_text_catches_hard_rules():
     probs = spec.check_text(bad, 30, 2.7)
     joined = " ".join(probs)
     assert "мы" in joined and "Пруф" in joined and "паразит" in joined and "коротко" in joined
-    ok = ("Я сделал " + "слово " * 78).strip()
+    ok = ("Я сделал. " + "слово " * 78).strip()
     assert spec.check_text(ok, 30, 2.7) == []
 
 
@@ -244,7 +244,7 @@ def test_writer_repairs_violations(tmp_path):
     def llm(system, user):
         calls.append(user)
         if "Что исправить" in user:
-            return "Я сделал " + "слово " * 70 + "и тут я понял\nПОЧЕМУ ТАК: хук"
+            return "Я сделал. " + "слово " * 70 + "и тут я понял\nПОЧЕМУ ТАК: хук"
         if system.startswith("Ты редактор-помощник"):
             return "ПОНЯЛ: про мысль\nРЕЖИМ: г\nТЕЗИС: главное\nХУКИ: первый | второй | третий"
         return "Мы сделали " + "слово " * 70 + "и тут я понял\nПОЧЕМУ ТАК: хук"
@@ -268,7 +268,7 @@ def test_analysis_cached_and_hooks_rotate(tmp_path):
             seen["analyze"] += 1
             return "ПОНЯЛ: п\nРЕЖИМ: г\nПРИЧИНА: р\nТЕЗИС: т\nХУКИ: один | два | три\nФАКТЫ: ф\nПОВОРОТ: п\nЕГО ФРАЗЫ: е\nВЫБРОСИТЬ: в"
         seen["users"].append(user)
-        return "Я сделал " + "слово " * 70 + "и тут я понял"
+        return "Я сделал. " + "слово " * 70 + "и тут я понял"
 
     w = Writer(llm, s, Store(s.db_path))
     u = w.understand(1, "сырая мысль")
@@ -282,8 +282,21 @@ def test_analysis_cached_and_hooks_rotate(tmp_path):
 
 def test_mode_checks():
     from tov import spec
-    body = "Я " + "слово " * 78
+    body = "Я так. " + "слово " * 78
     assert any("аналогии" in p for p in spec.check_text(body, 30, 2.7, "b"))
     assert any("поворота" in p for p in spec.check_text(body, 30, 2.7, "g"))
     assert not spec.check_text(body + " это как", 30, 2.7, "b")
     assert spec.check_text(body, 30, 2.7, "a") == []
+
+
+def test_provocation_mode_and_hook_checks():
+    from pathlib import Path
+    from tov import spec
+    assert "v" in spec.MODES
+    body = "Я так. " + "слово " * 78
+    assert any("уступки" in p for p in spec.check_text(body, 30, 2.7, "v"))
+    assert not spec.check_text(body + " Не всегда.", 30, 2.7, "v")
+    long_hook = "слово " * 20 + ". Я так. " + "слово " * 55
+    assert any("Первая фраза" in p for p in spec.check_text(long_hook, 30, 2.7))
+    sp = Path(__file__).resolve().parent.parent / "spec"
+    assert "Механика удержания" in spec.build_system_prompt(sp, "v")

@@ -161,7 +161,7 @@ def parse_understood(raw: str) -> Understood:
         return m.group(1).strip() if m else ""
 
     mode = grab("РЕЖИМ").lower()[:1]
-    mode = {"a": "a", "а": "a", "b": "b", "б": "b", "g": "g", "г": "g"}.get(mode, "g")
+    mode = {"a": "a", "а": "a", "b": "b", "б": "b", "g": "g", "г": "g", "v": "v", "в": "v"}.get(mode, "g")
     return Understood(summary=grab("ПОНЯЛ"), mode=mode, reason=grab("ПРИЧИНА"))
 
 
