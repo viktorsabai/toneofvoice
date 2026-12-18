@@ -94,7 +94,8 @@ def test_voice_to_script_flow():
     body, kb = tg.sent[1]
     assert body.startswith("Умный анализирует и молчит.") and "Клиенты приходят сами." in body and "слов</i>" in body
     assert [b["text"] for b in kb[0]] == ["Короче", "Жёстче", "Другой хук"]
-    assert [b["text"] for b in kb[1]] == ["15 с", "✓ 30 с", "45 с", "60 с"]
+    assert [b["text"] for b in kb[1]] == ["Суше", "Теплее", "Дерзче", "Спокойнее"]
+    assert [b["text"] for b in kb[2]] == ["15 с", "✓ 30 с", "45 с", "60 с"]
     assert kb[-1][0]["web_app"]["url"] == "https://app.test"
     idea = store.list_ideas(7)[0]["id"]
     # быстрая правка меняет сообщение на месте
@@ -102,7 +103,9 @@ def test_voice_to_script_flow():
     assert tg.edited[-1][0].startswith("Умный молчит.\nТупой выкладывает.")
     # другая длина: подсвечена новая
     bot.handle(cb(f"xl:{idea}:45"))
-    assert [b["text"] for b in tg.edited[-1][1][1]] == ["15 с", "30 с", "✓ 45 с", "60 с"]
+    assert [b["text"] for b in tg.edited[-1][1][2]] == ["15 с", "30 с", "✓ 45 с", "60 с"]
+    bot.handle(cb(f"x:{idea}:dry"))  # подача тоже быстрая правка
+    assert tg.edited[-1][0].startswith("Умный молчит.")
 
 
 def test_say_it_differently_then_new_thought():

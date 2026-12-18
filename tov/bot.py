@@ -104,6 +104,7 @@ BLOCK_LABELS = {"hook": "Хук", "setup": "Завязка", "turn": "Повор
 def script_keyboard(idea_id: int, seconds: int, app_url: str = "") -> list:
     rows = [
         [_btn("Короче", f"x:{idea_id}:short"), _btn("Жёстче", f"x:{idea_id}:sharp"), _btn("Другой хук", f"x:{idea_id}:hook")],
+        [_btn("Суше", f"x:{idea_id}:dry"), _btn("Теплее", f"x:{idea_id}:warm"), _btn("Дерзче", f"x:{idea_id}:bold"), _btn("Спокойнее", f"x:{idea_id}:calm")],
         [_btn(("✓ " if d == seconds else "") + f"{d} с", f"xl:{idea_id}:{d}") for d in spec.DURATIONS],
         [_btn("Сказать иначе", f"xs:{idea_id}")],
     ]
