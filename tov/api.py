@@ -93,6 +93,16 @@ class ScriptReviseIn(BaseModel):
     instruction: str = Field(min_length=1)
     seconds: int = 30
     locked: list[str] = []
+    roles: list[str] = []
+
+
+class ScriptLineIn(BaseModel):
+    text: str = Field(min_length=1)
+    draft: str = Field(min_length=1)
+    index: int
+    instruction: str = ""
+    seconds: int = 30
+    roles: list[str] = []
 
 
 class RuleIn(BaseModel):
@@ -326,7 +336,18 @@ def create_app(
         if body.seconds not in spec.DURATIONS:
             raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
         try:
-            return writer.rewrite_script(uid, body.text, body.draft, body.instruction, body.seconds, body.locked)
+            return writer.rewrite_script(uid, body.text, body.draft, body.instruction, body.seconds, body.locked, body.roles)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+
+    @app.post("/api/script/line")
+    def revise_line(body: ScriptLineIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        try:
+            return writer.rewrite_line(uid, body.text, body.draft, body.index, body.instruction, body.seconds, body.roles)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
         except Exception as exc:
             raise HTTPException(502, f"model error: {exc}")
 

@@ -544,3 +544,12 @@ def test_script_endpoints(env):
         r2 = client.post("/api/script/revise", headers=H(), json={"text": "мысль про бота", "draft": first["text"], "instruction": instr, "seconds": 45, "locked": [first["text"].split("\n")[0]]})
         assert r2.status_code == 200, (instr, r2.text)
         assert r2.json()["text"]
+
+
+def test_script_line_endpoint(env):
+    client, llm, store = env
+    first = client.post("/api/script", headers=H(), json={"text": "мысль про бота", "seconds": 30}).json()
+    assert first["roles"] and len(first["roles"]) == len(first["text"].split("\n"))
+    r = client.post("/api/script/line", headers=H(), json={"text": "мысль про бота", "draft": first["text"], "roles": first["roles"], "index": 0, "seconds": 30})
+    assert r.status_code == 200, r.text
+    assert client.post("/api/script/line", headers=H(), json={"text": "м", "draft": first["text"], "index": 99, "seconds": 30}).status_code == 422

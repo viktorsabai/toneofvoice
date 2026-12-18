@@ -50,5 +50,17 @@ def words(state: dict) -> int:
     return len(assembled(state).split())
 
 
+_FILLER = {"короче", "ну", "так", "вот", "слушай", "типа"}
+_DANGLING = {"и", "а", "в", "во", "с", "со", "у", "к", "о", "об", "на", "по", "про", "за", "из", "от", "до", "но", "что", "как", "то", "же", "бы", "ли"}
+
+
 def reel_title(raw_text: str) -> str:
-    return " ".join(raw_text.split()[:7])
+    """Заголовок из первых слов: без вводных «короче/ну» и без повисших «и/про» на конце."""
+    words = raw_text.split()
+    while len(words) > 2 and words[0].strip(",.!?").lower() in _FILLER:
+        words.pop(0)
+    cut = len(words) > 6
+    words = words[:6]
+    while len(words) > 2 and words[-1].strip(",.!?").lower() in _DANGLING:
+        words.pop()
+    return " ".join(words) + ("…" if cut else "")
