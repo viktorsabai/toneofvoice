@@ -121,6 +121,8 @@ def create_app(
             "thesis": spec.grab_label(u.analysis, "ТЕЗИС"),
             "hooks": spec.hooks_from(u.analysis),
             "drop": spec.grab_label(u.analysis, "ВЫБРОСИТЬ"),
+            "corrections": [{"from": a, "to": b} for a, b in spec.corrections_from(u.analysis)],
+            "spine": spec.spine_from(u.analysis),
         }
 
     @app.post("/api/generate")
