@@ -77,3 +77,25 @@ def test_resize_is_checked_but_quick_edits_are_not():
     w2, calls2 = make(["Я сделал бота."])
     w2.rewrite_script(7, "сделал бота", LONG, "short", 30)
     assert len(calls2) == 1  # «короче» намеренно режет
+
+
+def test_locked_lines_are_sent_and_restored_if_model_loses_them():
+    draft = "Хук остаётся.\nСередину можно менять.\nФинал тоже мой."
+    w, calls = make(["Совсем другой текст без нужных строк.", "Снова мимо."])
+    res = w.rewrite_script(7, "исходник", draft, "dry", 30, locked=["Хук остаётся.", "Финал тоже мой.", "Такой строки нет."])
+    assert "ЗАФИКСИРОВАННЫЕ СТРОКИ" in calls[0][1] and "Такой строки нет." not in calls[0][1]  # лишнее не передаём
+    lines = res["text"].split("\n")
+    assert "Хук остаётся." in lines and "Финал тоже мой." in lines  # код вернул потерянное на место
+    assert lines.index("Хук остаётся.") == 0 and len(calls) == 2
+
+
+def test_locked_lines_kept_when_model_obeys():
+    draft = "Хук остаётся.\nСередина.\nФинал."
+    w, calls = make(["Хук остаётся.\nНовая середина получше.\nФинал."])
+    res = w.rewrite_script(7, "исходник", draft, "warm", 30, locked=["Хук остаётся."])
+    assert res["text"].split("\n")[0] == "Хук остаётся." and len(calls) == 1
+
+
+def test_tone_presets_exist():
+    for k in ("dry", "warm", "bold", "calm", "short", "sharp", "hook"):
+        assert k in scr.QUICK

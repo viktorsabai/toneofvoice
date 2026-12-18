@@ -225,7 +225,13 @@
   /* продюсер */
   .script p { margin:0 0 12px; font-size:20px; line-height:1.45; letter-spacing:-.01em; }
   .script p.h { font-size:25px; line-height:1.25; font-weight:700; letter-spacing:-.02em; margin-bottom:16px; }
-  .quick { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0 6px; }
+  .script p { position:relative; cursor:pointer; border-radius:10px; padding:2px 34px 2px 8px; margin-left:-8px; margin-right:-8px; transition:background .2s; }
+  .script p.lk { background:var(--soft); }
+  .script p .lki { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:18px; height:18px; opacity:0; transition:opacity .2s; }
+  .script p.lk .lki { opacity:.85; }
+  .lkhint { font-size:13px; color:var(--mute); margin:2px 0 0; }
+  .quick { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 0; }
+  #qRow { margin-top:18px; }
   .qbtn { border:1px solid var(--line); background:transparent; border-radius:999px; min-height:40px; padding:0 16px; font:600 15px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; cursor:pointer; }
   .qbtn:active { background:var(--soft); }
   .qbtn:disabled { opacity:.4; }
@@ -270,6 +276,9 @@
     <div id="dBody" style="margin-top:12px"></div>
     <div class="quick" id="qRow">
       <button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button>
+    </div>
+    <div class="quick" id="qTone">
+      <button class="qbtn" data-q="dry">Суше</button><button class="qbtn" data-q="warm">Теплее</button><button class="qbtn" data-q="bold">Дерзче</button><button class="qbtn" data-q="calm">Спокойнее</button>
     </div>
     <div id="dLen">
       <span class="mono sec">Длина</span>
@@ -355,7 +364,7 @@ const ICON_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const IC = {
   arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>', plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
   kbd:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/>',
-  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>', check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>', check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
   merge:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
   refresh:'<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>',
@@ -823,10 +832,10 @@ async function miniMic(btn, onText) {
 
 /* ---------- продюсер: решение, спор, сценарий ---------- */
 const WAIT = ['Слушаю, что ты там наговорил…', 'Выкидываю лишнее…', 'Ищу, где тут мысль…', 'Ставлю хук…', 'Режу на дыхание…'];
-S.dictation = ''; S.script = null; S.busy = false; let waitT = null;
+S.dictation = ''; S.script = null; S.busy = false; S.locked = new Set(); let waitT = null;
 const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 async function startProducer(text) {
-  S.dictation = text; S.script = null; go(2);
+  S.dictation = text; S.script = null; S.locked = new Set(); go(2);
   await runScript('/api/script', { text, seconds: S.seconds });
 }
 async function runScript(path, json) {
@@ -838,21 +847,29 @@ async function runScript(path, json) {
 function renderScript() {
   const body = $('dBody'), tag = $('dTag'); body.innerHTML = ''; clearInterval(waitT);
   $('bar2').classList.toggle('on', !!S.script && !S.busy && S.step === 2);
-  document.querySelectorAll('#qRow .qbtn').forEach(b => b.disabled = S.busy || !S.script);
+  document.querySelectorAll('.quick .qbtn').forEach(b => b.disabled = S.busy || !S.script);
   if (S.busy) {
     let i = Math.floor(Math.random() * WAIT.length); tag.textContent = WAIT[i];
     waitT = setInterval(() => { i = (i + 1) % WAIT.length; tag.textContent = WAIT[i]; }, 2200);
     if (!S.script) { const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i><i></i>'; body.append(k); return; }
   } else tag.textContent = '≈ ' + S.script.seconds + ' с · ' + S.script.words + ' слов';
   const d = E('div', 'script'); if (S.busy) d.style.opacity = .4;
-  S.script.text.split('\n').forEach((ln, i) => d.append(E('p', i ? '' : 'h', ln)));
+  S.script.text.split('\n').forEach((ln, i) => {
+    const p = E('p', (i ? '' : 'h') + (S.locked.has(ln) ? ' lk' : ''), ln); p.insertAdjacentHTML('beforeend', '<span class="lki">' + ic('lock') + '</span>');
+    p.onclick = () => { if (S.busy) return; hap(); S.locked.has(ln) ? S.locked.delete(ln) : S.locked.add(ln); renderScript(); };
+    d.append(p);
+  });
   body.append(d);
+  const h = E('div', 'lkhint', S.locked.size ? 'Зафиксировано строк: ' + S.locked.size + '. Их я не трону.' : 'Нажми на строку, чтобы зафиксировать её.'); body.append(h);
 }
 async function refine(instr) {
   if (S.busy || !S.script || !instr) return; hap();
-  await runScript('/api/script/revise', { text: S.dictation, draft: S.script.text, instruction: instr, seconds: S.seconds });
+  if (instr === 'hook') S.locked.delete(S.script.text.split('\n')[0]);  // новый хук и зафиксированный хук друг другу мешают
+  const lines = S.script.text.split('\n');
+  await runScript('/api/script/revise', { text: S.dictation, draft: S.script.text, instruction: instr, seconds: S.seconds, locked: lines.filter(l => S.locked.has(l)) });
+  const now = new Set(S.script.text.split('\n')); S.locked = new Set([...S.locked].filter(l => now.has(l))); renderScript();
 }
-document.querySelectorAll('#qRow .qbtn').forEach(b => b.onclick = () => refine(b.dataset.q));
+document.querySelectorAll('.quick .qbtn').forEach(b => b.onclick = () => refine(b.dataset.q));
 function sendArgue() { const t = $('dArgue').value.trim(); if (!t) return; $('dArgue').value = ''; refine(t); }
 $('dSend').onclick = sendArgue;
 $('dArgue').onkeydown = e => { if (e.key === 'Enter') sendArgue(); };

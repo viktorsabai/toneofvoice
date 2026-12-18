@@ -9,6 +9,10 @@ from . import spec
 QUICK = {
     "short": "Сократи примерно на треть. Оставь только то, без чего мысль не держится. Хук оставь, если он сильный.",
     "sharp": "Сделай жёстче и суше: убери смягчения и воду, фразы короче и прямее, ирония если есть сухая.",
+    "dry": "Измени подачу: суше и суровее. Сухая ирония, без эмоций и восклицаний, факты вместо красивостей. Смысл не меняй.",
+    "warm": "Измени подачу: теплее и человечнее, как другу вслух. Мягче интонация, но без сиропа и пафоса. Смысл не меняй.",
+    "bold": "Измени подачу: дерзче и смелее, с вызовом, короткие прямые удары. Без оскорблений и без пафоса. Смысл не меняй.",
+    "calm": "Измени подачу: спокойнее и вдумчивее, без нажима, как размышление вслух. Смысл не меняй.",
     "hook": "Замени только первую строку на другой хук (иной по приёму, не перефраз прежнего). Остальной текст не трогай.",
 }
 
@@ -47,9 +51,13 @@ def build_message(text: str, seconds: int, wps: float) -> str:
             "развивай его мысль (почему, контраст, следствие), но не добавляй новых фактов.")
 
 
-def build_revise(text: str, draft: str, instruction: str, seconds: int, wps: float) -> str:
+def build_revise(text: str, draft: str, instruction: str, seconds: int, wps: float, locked: list[str] | None = None) -> str:
     lo, hi = target(seconds, wps)
-    return (f"ДИКТОВКА ВИКТОРА (сырая речь, источник слов и смысла):\n{text.strip()}\n\n"
+    lock = ""
+    if locked:
+        lock = ("ЗАФИКСИРОВАННЫЕ СТРОКИ (Виктор их утвердил: оставь дословно, каждую отдельной строкой, "
+                "в прежнем порядке; правь, добавляй и убирай только остальное):\n" + "\n".join(locked) + "\n\n")
+    return (lock + f"ДИКТОВКА ВИКТОРА (сырая речь, источник слов и смысла):\n{text.strip()}\n\n"
             f"ТЕКУЩИЙ ТЕКСТ РИЛСА:\n{draft.strip()}\n\n"
             f"ПРАВКА ОТ ВИКТОРА: {instruction.strip()}\n\n"
             f"Верни полный обновлённый текст в том же формате. Длина около {lo}–{hi} слов, если правка не про длину.")
@@ -70,8 +78,25 @@ def clean(raw: str) -> str:
 RESIZE = "Перепиши под новую длину"
 
 
-def problems(out: str, source: str, min_words: int = 0) -> list[str]:
+def lost_locked(out: str, locked: list[str]) -> list[str]:
+    have = {ln.strip() for ln in out.split("\n")}
+    return [x for x in locked if x.strip() not in have]
+
+
+def restore_locked(out: str, draft: str, locked: list[str]) -> str:
+    """Зафиксированная строка, которую модель всё же потеряла, возвращается на своё прежнее место."""
+    lines = out.split("\n")
+    old = [ln.strip() for ln in draft.split("\n")]
+    for x in lost_locked(out, locked):
+        i = old.index(x.strip()) if x.strip() in old else len(lines)
+        lines.insert(min(i, len(lines)), x.strip())
+    return "\n".join(lines)
+
+
+def problems(out: str, source: str, min_words: int = 0, locked: list[str] | None = None) -> list[str]:
     found = list(spec.variant_problems(out))
+    if locked and lost_locked(out, locked):
+        found.append("потеряны зафиксированные строки, их нужно оставить дословно")
     if min_words and spec.wc(out) < min_words:
         found.append(f"слишком коротко: {spec.wc(out)} слов, нужно не меньше {min_words}. Развей его мысль (почему, контраст, следствие), без новых фактов")
     src = set(_DIGITS.findall(source))

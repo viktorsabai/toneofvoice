@@ -92,6 +92,7 @@ class ScriptReviseIn(BaseModel):
     draft: str = Field(min_length=1)
     instruction: str = Field(min_length=1)
     seconds: int = 30
+    locked: list[str] = []
 
 
 class RuleIn(BaseModel):
@@ -325,7 +326,7 @@ def create_app(
         if body.seconds not in spec.DURATIONS:
             raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
         try:
-            return writer.rewrite_script(uid, body.text, body.draft, body.instruction, body.seconds)
+            return writer.rewrite_script(uid, body.text, body.draft, body.instruction, body.seconds, body.locked)
         except Exception as exc:
             raise HTTPException(502, f"model error: {exc}")
 

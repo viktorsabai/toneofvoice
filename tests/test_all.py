@@ -540,7 +540,7 @@ def test_script_endpoints(env):
     r = client.post("/api/script", headers=H(), json={"text": "мысль про бота", "seconds": 30})
     assert r.status_code == 200, r.text
     first = r.json()
-    for instr in ("short", "sharp", "hook", "сделай злее"):
-        r2 = client.post("/api/script/revise", headers=H(), json={"text": "мысль про бота", "draft": first["text"], "instruction": instr, "seconds": 45})
+    for instr in ("short", "sharp", "hook", "dry", "warm", "bold", "calm", "сделай злее"):
+        r2 = client.post("/api/script/revise", headers=H(), json={"text": "мысль про бота", "draft": first["text"], "instruction": instr, "seconds": 45, "locked": [first["text"].split("\n")[0]]})
         assert r2.status_code == 200, (instr, r2.text)
         assert r2.json()["text"]
