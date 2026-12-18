@@ -39,6 +39,7 @@ class GenerateIn(BaseModel):
 class BlocksIn(BaseModel):
     text: str = Field(min_length=1)
     seconds: int = 30
+    mood: str | None = None
 
 
 class BlockMoreIn(BaseModel):
@@ -48,6 +49,7 @@ class BlockMoreIn(BaseModel):
     chosen: dict[str, str] = {}
     avoid: list[str] = []
     feedback: str | None = None
+    mood: str | None = None
 
 
 class StitchIn(BaseModel):
@@ -62,6 +64,10 @@ class ReviseIn(BaseModel):
 class MarkIn(BaseModel):
     phrase: str = Field(min_length=1)
     kind: str
+
+
+class MarkDeleteIn(BaseModel):
+    phrase: str = Field(min_length=1)
 
 
 class IdeaIn(BaseModel):
@@ -123,7 +129,21 @@ def create_app(
             "drop": spec.grab_label(u.analysis, "ВЫБРОСИТЬ"),
             "corrections": [{"from": a, "to": b} for a, b in spec.corrections_from(u.analysis)],
             "spine": spec.spine_from(u.analysis),
+            "mood": spec.MODE_TO_MOOD.get(u.mode, "friend"),
         }
+
+    @app.get("/api/moods")
+    def moods(uid: int = Depends(current_user)):
+        return {"moods": [{"key": k, "title": v["title"], "hint": v["hint"]} for k, v in spec.MOODS.items()]}
+
+    @app.get("/api/marks")
+    def list_marks(uid: int = Depends(current_user)):
+        return {"own": store.list_marks(uid, "own"), "foreign": store.list_marks(uid, "foreign")}
+
+    @app.post("/api/marks/delete")
+    def delete_mark(body: MarkDeleteIn, uid: int = Depends(current_user)):
+        store.delete_mark(uid, body.phrase)
+        return {"ok": True}
 
     @app.post("/api/generate")
     def generate(body: GenerateIn, uid: int = Depends(current_user)):
@@ -148,7 +168,7 @@ def create_app(
         if body.seconds not in spec.DURATIONS:
             raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
         try:
-            return writer.blocks(uid, body.text, body.seconds)
+            return writer.blocks(uid, body.text, body.seconds, body.mood)
         except Exception as exc:
             raise HTTPException(502, f"model error: {exc}")
 
@@ -159,7 +179,7 @@ def create_app(
         if body.block not in spec.BLOCK_KEYS:
             raise HTTPException(422, f"block must be one of {list(spec.BLOCK_KEYS)}")
         try:
-            variants = writer.more_block(uid, body.text, body.seconds, body.block, body.chosen, body.avoid, body.feedback)
+            variants = writer.more_block(uid, body.text, body.seconds, body.block, body.chosen, body.avoid, body.feedback, body.mood)
         except Exception as exc:
             raise HTTPException(502, f"model error: {exc}")
         return {"variants": variants}

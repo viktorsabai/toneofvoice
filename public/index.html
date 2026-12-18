@@ -79,6 +79,8 @@
   .row:first-child { border-top:0; }
   .row .t { font-size:16px; line-height:1.4; }
   .row .tag { display:block; margin-bottom:2px; }
+  .row .tx { display:block; font-weight:600; }
+  .row .hint { display:block; color:var(--mute); font-size:13px; line-height:1.35; margin-top:1px; }
   .row svg { width:20px; height:20px; flex:none; }
   .seg { position:relative; display:flex; background:var(--soft); border-radius:12px; padding:3px; margin-top:8px; }
   .seg i { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/3); background:var(--bg); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition:transform .35s var(--ease); }
@@ -97,6 +99,7 @@
   .head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
   .head .mono { white-space:nowrap; }
   .tone { margin-top:-2px; }
+  .tone b { color:var(--ink); font-weight:600; }
   .blk { border:1px solid var(--line); border-radius:16px; padding:12px 14px 4px; margin-top:10px; display:grid; gap:6px; transition:border-color .2s; }
   .blk.locked { border:2px solid var(--ink); padding:11px 13px 3px; }
   .blk-h { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -145,7 +148,7 @@
 <div id="app">
   <div class="top">
     <button id="back" aria-label="Назад" style="visibility:hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Назад</button>
-    <button id="ideasBtn">Идеи</button>
+    <div style="display:flex;gap:18px"><button id="voiceBtn">Мой голос</button><button id="ideasBtn">Идеи</button></div>
   </div>
 
   <section class="screen on" id="s1">
@@ -173,13 +176,14 @@
     <h1>Понял так</h1>
     <div class="stagger">
       <div class="card" id="summary"><div class="skel"><i></i><i></i></div></div>
+      <div><div class="mono">Настроение</div><div class="group" id="moods" style="margin-top:8px"></div></div>
       <div><div class="mono">Длина</div>
         <div class="seg" id="seg"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button></div></div>
     </div>
   </section>
 
   <section class="screen" id="s3">
-    <div class="head"><h1 id="reelTitle">Рилс</h1><span class="mono" id="reelMeta"></span></div>
+    <h1 id="reelTitle" style="font-size:26px">Рилс по блокам</h1><div class="mono" id="reelMeta" style="margin-bottom:6px"></div>
     <div id="loading" class="skel" style="display:none"><i></i><i></i><i></i><i></i></div>
     <div id="blocks"></div>
     <div id="textView" style="display:none"><div class="mono">Склеенный текст</div><div class="text" id="text"></div></div>
@@ -189,6 +193,16 @@
     <div class="mono">Банк</div>
     <h1>Идеи</h1>
     <div id="ideaList" class="sub">Загрузка…</div>
+  </section>
+
+  <section class="screen" id="s5">
+    <div class="mono">Что бот знает</div>
+    <h1>Мой голос</h1>
+    <p class="sub">Копится из твоих отметок «моё» и «чужое». Любую строку можно убрать.</p>
+    <div id="voiceBox"></div>
+    <div class="mono" style="margin:20px 0 8px;display:block">Добавить своё слово или фразу</div>
+    <input type="text" id="voiceNew" placeholder="Например: чирикаю нормально">
+    <div style="display:flex;gap:10px;margin-top:10px"><button class="btn" id="addForeign">Не беру</button><button class="btn main" id="addOwn">Беру</button></div>
   </section>
 
   <div class="bar" id="bar1"><button class="btn main" id="next1" disabled>Дальше</button></div>
@@ -223,7 +237,10 @@ const ICON_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const WPS = 2.7;
 const DURS = [15, 30, 45];
-const S = { seconds:30, ideaId:null, step:1, blocks:[], view:'blocks', stitched:null };
+const MOODS = [['friend','По-дружески','тепло, как другу за столом: признание, поворот'],['dry','Сухая ирония','серьёзное лицо, смешная суть, аналогия до абсурда'],['bold','Дерзко','спорит с общепринятым, рубленые фразы, честная уступка'],['expert','Экспертно','ровно и сухо: тезис, факт, вердикт']];
+const MOOD_NAME = Object.fromEntries(MOODS.map(m => [m[0], m[1]]));
+const ACC = { hook:'хук', setup:'завязку', turn:'поворот', end:'концовку' };
+const S = { mood:'friend', recMood:null, seconds:30, ideaId:null, step:1, blocks:[], view:'blocks', stitched:null };
 
 /* ---------- сеть ---------- */
 async function api(path, opts = {}) {
@@ -253,10 +270,12 @@ function go(n) {
   $('back').style.visibility = n === 1 ? 'hidden' : 'visible';
   $('sel').classList.remove('on');
   if (n === 4) loadIdeas();
+  if (n === 5) loadVoice();
   document.querySelector('#s' + n).scrollTop = 0;
 }
-$('back').onclick = () => { hap(); if (S.step === 3 && S.view === 'text') { showBlocks(); return; } go(S.step === 4 ? 1 : S.step - 1); };
+$('back').onclick = () => { hap(); if (S.step === 3 && S.view === 'text') { showBlocks(); return; } go(S.step >= 4 ? 1 : S.step - 1); };
 $('ideasBtn').onclick = () => { hap(); go(4); };
+$('voiceBtn').onclick = () => { hap(); go(5); };
 
 /* ---------- запись с волной ---------- */
 const BARS = 28;
@@ -326,13 +345,23 @@ function renderSeg() {
 }
 document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { S.seconds = +b.dataset.d; hap(); renderSeg(); });
 
+function renderMoods() {
+  const g = $('moods'); g.innerHTML = '';
+  MOODS.forEach(([k, n, h]) => {
+    const r = document.createElement('button'); r.className = 'row';
+    r.innerHTML = '<span class="t"><span class="tx"></span><span class="hint"></span></span>' + (S.mood === k ? ICON_CHECK : '');
+    r.querySelector('.hint').textContent = h;  r.querySelector('.tx').textContent = n + (S.recMood === k ? ' · рекомендую' : '');
+    r.onclick = () => { S.mood = k; hap(); renderMoods(); };
+    g.append(r);
+  });
+}
 function field(label, text, dim) {
   const d = document.createElement('div'); const l = document.createElement('div'); l.className = 'mono'; l.textContent = label;
   const p = document.createElement('p'); p.textContent = text; if (dim) p.className = 'dim'; d.append(l, p); return d;
 }
 $('next1').onclick = async () => {
   const text = $('thought').value.trim(); if (!text) return;
-  hap(); renderSeg();
+  hap(); renderSeg(); S.recMood = null; renderMoods();
   $('summary').innerHTML = '<div class="skel"><i></i><i></i></div>';
   go(2);
   try {
@@ -348,6 +377,7 @@ $('next1').onclick = async () => {
       c.append(d);
     }
     if (u.drop) c.append(field('Выброшу', u.drop, true));
+    if (u.mood) { S.recMood = u.mood; S.mood = u.mood; renderMoods(); }
     if (!c.children.length) c.textContent = 'Не смог разобрать мысль, но рилс всё равно соберу.';
   } catch (e) { $('summary').textContent = 'Не удалось свериться. Можно собирать рилс.'; toast(e.message, true); }
 };
@@ -368,10 +398,10 @@ function renderBlocks() {
     const el = document.createElement('div'); el.className = 'blk' + (b.locked ? ' locked' : '');
     el.innerHTML = `<div class="blk-h"><div class="mono"><b></b> · ${b.from}–${b.to} с</div>
       <div class="pg"><button data-a="prev" aria-label="Предыдущий вариант">${ICON_PREV}</button><button class="n" data-a="sheet" aria-label="Все варианты"></button><button data-a="next" aria-label="Следующий вариант">${ICON_NEXT}</button></div></div>
-      <div class="mono tone"></div>
+      <div class="mono tone"><b></b><span></span></div>
       <div class="blk-t"></div>
       <div class="blk-f"><button class="link" data-a="lock"></button><button class="link" data-a="more"></button></div>`;
-    el.querySelector('b').textContent = b.title; el.querySelector('.tone').textContent = v.tone;
+    el.querySelector('b').textContent = b.title; el.querySelector('.tone b').textContent = MOOD_NAME[b.mood] || ''; el.querySelector('.tone span').textContent = v.tone ? ' · ' + v.tone : '';
     el.querySelector('.n').textContent = (b.idx + 1) + ' из ' + b.variants.length;
     const t = el.querySelector('.blk-t'); t.textContent = b.loading ? 'Думаю над новыми вариантами…' : v.text; if (b.loading) t.style.color = 'var(--mute)';
     el.querySelector('[data-a=lock]').innerHTML = (b.locked ? ICON_LOCK_ON : ICON_LOCK) + (b.locked ? 'Зафиксирован' : 'Зафиксировать');
@@ -389,24 +419,25 @@ function renderBlocks() {
   });
   updateMeta();
 }
-async function more(i, feedback) {
+async function more(i, feedback, mood) {
   const b = S.blocks[i]; if (b.loading) return;
   b.loading = true; renderBlocks();
   try {
     const r = await api('/api/blocks/more', { method: 'POST', json: { text: $('thought').value.trim(), seconds: S.seconds, block: b.key,
-      chosen: chosenMap(b.key), avoid: b.variants.map(v => v.text), feedback: feedback || null } });
+      chosen: chosenMap(b.key), avoid: b.variants.map(v => v.text), feedback: feedback || null, mood: mood || b.mood } });
+    if (mood) b.mood = mood;
     const start = b.variants.length; b.variants.push(...r.variants); b.idx = start; b.locked = false; S.stitched = null;
   } catch (e) { toast(e.message, true); }
   b.loading = false; renderBlocks();
 }
-function showBlocks() { S.view = 'blocks'; $('blocks').style.display = ''; $('textView').style.display = 'none'; $('reelTitle').textContent = 'Рилс';
+function showBlocks() { S.view = 'blocks'; $('blocks').style.display = ''; $('textView').style.display = 'none'; $('reelTitle').textContent = 'Рилс по блокам';
   $('stitch').textContent = 'Склеить швы'; renderBlocks(); }
 $('gen').onclick = async () => {
   hap('medium'); go(3); S.view = 'blocks'; S.stitched = null;
   $('blocks').innerHTML = ''; $('textView').style.display = 'none'; $('loading').style.display = 'grid'; $('reelMeta').textContent = '';
   $('reelTitle').textContent = 'Собираю…';
   try {
-    const r = await api('/api/blocks', { method: 'POST', json: { text: $('thought').value.trim(), seconds: S.seconds } });
+    const r = await api('/api/blocks', { method: 'POST', json: { text: $('thought').value.trim(), seconds: S.seconds, mood: S.mood } });
     S.blocks = r.blocks.map(b => ({ ...b, idx: 0, locked: false }));
     $('loading').style.display = 'none'; showBlocks(); hap('medium');
   } catch (e) { $('loading').style.display = 'none'; $('reelTitle').textContent = 'Не вышло'; toast(e.message, true); }
@@ -416,16 +447,24 @@ $('gen').onclick = async () => {
 const FEEDBACK = [['smooth', 'Слишком гладко'], ['rough', 'Слишком грубо'], ['long', 'Длинно'], ['foreign', 'Не моё']];
 function openSheet(i) {
   const b = S.blocks[i]; const sh = $('sheet'); sh.innerHTML = '<div class="grab"></div>';
-  const h = document.createElement('h2'); h.textContent = b.title + ': выбери'; sh.append(h);
+  const h = document.createElement('h2'); h.textContent = 'Выбери ' + (ACC[b.key] || b.title.toLowerCase()); sh.append(h);
+  const l0 = document.createElement('span'); l0.className = 'mono'; l0.textContent = 'Варианты · ' + (MOOD_NAME[b.mood] || ''); sh.append(l0);
   const g = document.createElement('div'); g.className = 'group';
   b.variants.forEach((v, k) => {
     const r = document.createElement('button'); r.className = 'row';
-    r.innerHTML = '<span class="t"><span class="mono tag"></span><span class="tx"></span></span>' + (k === b.idx ? ICON_CHECK : '');
-    r.querySelector('.tag').textContent = v.tone; r.querySelector('.tx').textContent = v.text;
+    r.innerHTML = '<span class="t"><span class="mono tag"></span><span class="vx"></span></span>' + (k === b.idx ? ICON_CHECK : '');
+    r.querySelector('.tag').textContent = v.tone; r.querySelector('.vx').textContent = v.text;
     r.onclick = () => { b.idx = k; S.stitched = null; hap(); closeSheet(); renderBlocks(); };
     g.append(r);
   });
   sh.append(g);
+  const lm = document.createElement('span'); lm.className = 'mono'; lm.textContent = 'Написать в другом настроении'; sh.append(lm);
+  const gm = document.createElement('div'); gm.className = 'group';
+  MOODS.forEach(([k, n, hnt]) => { const r = document.createElement('button'); r.className = 'row';
+    r.innerHTML = '<span class="t"><span class="tx"></span><span class="hint"></span></span>' + (b.mood === k ? ICON_CHECK : ICON_NEXT);
+    r.querySelector('.hint').textContent = hnt; r.querySelector('.tx').textContent = n;
+    r.onclick = () => { hap(); closeSheet(); more(i, null, k); }; gm.append(r); });
+  sh.append(gm);
   const l = document.createElement('span'); l.className = 'mono'; l.textContent = 'Что не так, дай другие'; sh.append(l);
   const g2 = document.createElement('div'); g2.className = 'group';
   FEEDBACK.forEach(([k, t]) => { const r = document.createElement('button'); r.className = 'row';
@@ -508,7 +547,32 @@ async function loadIdeas() {
   } catch (e) { box.className = 'sub'; box.textContent = e.message; }
 }
 
-renderSeg(); go(1);
+async function loadVoice() {
+  const box = $('voiceBox'); box.innerHTML = '<div class="skel"><i></i><i></i></div>';
+  try {
+    const m = await api('/api/marks'); box.innerHTML = '';
+    [['own', 'Беру'], ['foreign', 'Не беру']].forEach(([kind, title]) => {
+      const l = document.createElement('span'); l.className = 'mono'; l.style.cssText = 'display:block;margin:14px 0 8px'; l.textContent = title; box.append(l);
+      const items = m[kind] || [];
+      if (!items.length) { const e = document.createElement('p'); e.className = 'sub'; e.style.margin = '0'; e.textContent = 'Пока пусто. Выделяй фразы в готовом тексте.'; box.append(e); return; }
+      const g = document.createElement('div'); g.className = 'group';
+      items.forEach(ph => { const r = document.createElement('div'); r.className = 'row';
+        const t = document.createElement('span'); t.className = 't'; t.textContent = ph;
+        const x = document.createElement('button'); x.setAttribute('aria-label', 'Убрать'); x.style.cssText = 'background:none;border:0;min-width:44px;min-height:44px;display:grid;place-items:center;padding:0';
+        x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        x.onclick = async () => { hap(); try { await api('/api/marks/delete', { method:'POST', json:{ phrase: ph } }); loadVoice(); } catch (e) { toast(e.message, true); } };
+        r.append(t, x); g.append(r); });
+      box.append(g);
+    });
+  } catch (e) { box.textContent = e.message; }
+}
+async function addVoice(kind) {
+  const phrase = $('voiceNew').value.trim(); if (!phrase) return;
+  try { await api('/api/marks', { method:'POST', json:{ phrase, kind } }); $('voiceNew').value = ''; hap(); loadVoice(); } catch (e) { toast(e.message, true); }
+}
+$('addOwn').onclick = () => addVoice('own'); $('addForeign').onclick = () => addVoice('foreign');
+
+renderSeg(); renderMoods(); go(1);
 </script>
 </body>
 </html>

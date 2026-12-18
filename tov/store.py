@@ -149,6 +149,9 @@ class Store:
             (user_id, phrase, kind, time.time()),
         )
 
+    def delete_mark(self, user_id: int, phrase: str) -> None:
+        self.db.execute("DELETE FROM marks WHERE user_id=? AND phrase=?", (user_id, phrase))
+
     def list_marks(self, user_id: int, kind: str) -> list[str]:
         rows = self.db.execute(
             "SELECT phrase FROM marks WHERE user_id=? AND kind=? ORDER BY id", (user_id, kind)

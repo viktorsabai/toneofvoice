@@ -386,3 +386,28 @@ def test_blocks_api():
     st = client.post("/api/stitch", headers=H(), json={"blocks": {"hook": "хук", "setup": "завязка"}}).json()
     assert st["text"].startswith("хук склеен") and st["words"] == 4
     assert client.post("/api/stitch", headers=H(), json={"blocks": {}}).status_code == 422
+
+
+def test_mood_in_prompt_and_api():
+    seen = []
+
+    def llm(system, user):
+        if system.startswith("Ты редактор-помощник"):
+            return ANALYSIS_FULL.replace("РЕЖИМ: г", "РЕЖИМ: в")
+        seen.append(user)
+        return _blocks_reply()
+
+    settings = make_settings()
+    store = Store(":memory:")
+    client = TestClient(create_app(settings, store, Writer(llm, settings, store), transcriber=lambda s, a, n: "x"))
+    r = client.post("/api/blocks", headers=H(), json={"text": "x", "seconds": 30}).json()
+    assert r["mood"] == "bold" and "Настроение: Дерзко" in seen[-1]  # рекомендация из разбора
+    r = client.post("/api/blocks", headers=H(), json={"text": "x", "seconds": 30, "mood": "dry"}).json()
+    assert r["mood"] == "dry" and all(b["mood"] == "dry" for b in r["blocks"]) and "Настроение: Сухая ирония" in seen[-1]
+    client.post("/api/blocks/more", headers=H(), json={"text": "x", "seconds": 30, "block": "hook", "mood": "friend"})
+    assert "Настроение: По-дружески" in seen[-1]
+    assert [m["key"] for m in client.get("/api/moods", headers=H()).json()["moods"]] == list(spec.MOODS)
+    client.post("/api/marks", headers=H(), json={"phrase": "чирикаю", "kind": "own"})
+    assert client.get("/api/marks", headers=H()).json()["own"] == ["чирикаю"]
+    client.post("/api/marks/delete", headers=H(), json={"phrase": "чирикаю"})
+    assert client.get("/api/marks", headers=H()).json()["own"] == []

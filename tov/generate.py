@@ -271,18 +271,21 @@ class Writer:
         missing = [k for k in need if not last.get(k)]
         raise RuntimeError("модель не вернула варианты для блоков: " + ", ".join(missing))
 
-    def blocks(self, user_id: int, raw_thought: str, seconds: int) -> dict:
+    def blocks(self, user_id: int, raw_thought: str, seconds: int, mood: str | None = None) -> dict:
         cleaned, analysis, pairs = self._prepare(user_id, raw_thought)
         wps = self.settings.words_per_second
-        user = spec.build_blocks_message(cleaned, seconds, wps, analysis)
+        if mood not in spec.MOODS:  # не выбрано: берём рекомендацию из разбора
+            mood = spec.MODE_TO_MOOD.get(parse_understood(analysis or "").mode, "friend") if analysis else "friend"
+        user = spec.build_blocks_message(cleaned, seconds, wps, analysis, mood=mood)
         parsed = self._ask_blocks(self._blocks_system(user_id), user, list(spec.BLOCK_KEYS))
         words = spec.block_words(seconds, wps)
         out, t = [], 0.0
         for key, title, share in spec.BLOCKS:
             start, t = t, t + seconds * share
             out.append({"key": key, "title": title.capitalize(), "from": round(start), "to": round(t),
-                        "words": words[key], "variants": parsed[key][:3]})
+                        "words": words[key], "mood": mood, "variants": parsed[key][:3]})
         return {
+            "mood": mood,
             "blocks": out,
             "corrections": [{"from": a, "to": b} for a, b in pairs],
             "thesis": spec.grab_label(analysis or "", "ТЕЗИС"),
@@ -293,6 +296,7 @@ class Writer:
     def more_block(
         self, user_id: int, raw_thought: str, seconds: int, key: str,
         chosen: dict[str, str] | None = None, avoid: list[str] | None = None, feedback: str | None = None,
+        mood: str | None = None,
     ) -> list[dict]:
         if key not in spec.BLOCK_KEYS:
             raise ValueError(f"block must be one of {spec.BLOCK_KEYS}")
@@ -305,7 +309,7 @@ class Writer:
         cleaned, analysis, _ = self._prepare(user_id, raw_thought)
         user = spec.build_blocks_message(
             cleaned, seconds, self.settings.words_per_second, analysis,
-            only=key, chosen=chosen, avoid=avoid, feedback=feedback,
+            only=key, chosen=chosen, avoid=avoid, feedback=feedback, mood=mood,
         )
         return self._ask_blocks(self._blocks_system(user_id), user, [key])[key][:3]
 
