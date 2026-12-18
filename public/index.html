@@ -104,6 +104,18 @@
   .row .tx { display:block; font-weight:600; }
   .row .hint { display:block; color:var(--mute); font-size:13px; line-height:1.35; margin-top:1px; }
   .row svg { width:20px; height:20px; flex:none; }
+  .typed { text-align:center; min-height:2.4em; margin:8px 0 0; font-size:28px; }
+  .typed::after { content:""; display:inline-block; width:3px; height:.95em; margin-left:3px; background:var(--ink); vertical-align:-.1em; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  #s1 .stage, #s1 .alt { text-align:center; }
+  .dur { margin-top:8px; }
+  .dur-v { text-align:center; font-size:15px; color:var(--mute); } .dur-v b { font-size:34px; color:var(--ink); letter-spacing:-.02em; }
+  .dur input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:44px; background:transparent; margin:0; padding:0; border:0; }
+  .dur input[type=range]::-webkit-slider-runnable-track { height:6px; border-radius:3px; background:var(--soft); }
+  .dur input[type=range]::-moz-range-track { height:6px; border-radius:3px; background:var(--soft); }
+  .dur input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; border-radius:50%; background:var(--ink); border:3px solid var(--bg); box-shadow:0 1px 4px rgba(0,0,0,.3); margin-top:-11px; }
+  .dur input[type=range]::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:var(--ink); border:3px solid var(--bg); box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .dur-t { display:flex; justify-content:space-between; padding:0 11px; margin-bottom:14px; font:500 11px/1 ui-monospace,Menlo,monospace; color:var(--mute); }
   .seg { position:relative; display:flex; background:var(--soft); border-radius:12px; padding:3px; margin-top:8px; }
   .seg i { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/var(--n,4)); background:var(--bg); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition:transform .35s var(--ease); }
   .seg button { position:relative; flex:1; border:0; background:none; min-height:44px; font:600 16px inherit; font-family:inherit; color:var(--mute); }
@@ -188,11 +200,9 @@
   </div>
 
   <section class="screen on tabbed" id="s1">
-    <div class="seg" id="modeSeg" style="--n:2;margin:0 0 14px"><i></i><button data-m="thought">Из мысли</button><button data-m="idea">Из идеи</button></div>
+    <div class="seg" id="modeSeg" style="--n:2;margin:0 auto 18px;max-width:260px"><i></i><button data-m="thought">Из мысли</button><button data-m="idea">Из идеи</button></div>
     <div id="thoughtPane">
-      <div class="mono">Новая мысль</div>
-      <h1>Говори как думаешь</h1>
-      <p class="sub">Сбивчиво можно. Бот выберет главное и соберёт структуру из твоих слов.</p>
+      <h1 class="typed" id="typed1" aria-live="polite"></h1>
       <div class="stage">
         <button class="rec" id="rec" aria-label="Записать">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
@@ -209,22 +219,19 @@
       </div>
     </div>
     <div id="ideaPane" style="display:none">
-      <div class="mono">Нет готовой истории</div>
-      <h1>Есть тема</h1>
-      <p class="sub">Дай тему и свои тейки. Я подберу формат и пункты, а факты из опыта добавишь ты.</p>
+      <h1 class="typed" id="typed2" aria-live="polite"></h1>
       <input type="text" id="ideaTopic" placeholder="Например: 3 зелёных флага продакта">
       <textarea id="ideaTakes" style="margin-top:10px;min-height:130px" placeholder="Твои тейки, как есть. Можно пусто."></textarea>
     </div>
   </section>
 
   <section class="screen" id="s2">
-    <div class="mono">Сверка</div>
     <h1>Понял так</h1>
     <div class="stagger">
       <div class="card" id="summary"><div class="skel"><i></i><i></i></div></div>
       <div><div class="mono">Настроение</div><div class="car" id="moods"></div><div class="dots" id="dots"></div></div>
       <div><div class="mono">Длина</div>
-        <div class="seg" id="seg" style="--n:4"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button><button data-d="60">60 с</button></div></div>
+        <div class="dur" id="seg"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div></div>
     </div>
   </section>
 
@@ -237,27 +244,22 @@
   </section>
 
   <section class="screen tabbed" id="s4">
-    <div class="mono">Всё, что накоплено</div>
     <h1>Библиотека</h1>
     <div class="seg" id="libSeg" style="--n:3"><i></i><button data-l="draft">Черновики</button><button data-l="idea">Идеи</button><button data-l="done">Готовые</button></div>
     <div id="libList" style="margin-top:14px"></div>
   </section>
 
   <section class="screen tabbed" id="s5">
-    <div class="mono">Настройки и голос</div>
     <h1>Профиль</h1>
-    <span class="mono sec">По умолчанию</span>
-    <div class="seg" id="seg2" style="--n:4;margin-top:0"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button><button data-d="60">60 с</button></div>
+    <span class="mono sec">Длина и настроение по умолчанию</span>
+    <div class="dur" id="seg2"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div>
     <div class="strip wrap" id="moodPref"></div>
     <span class="mono sec">Правила</span>
-    <p class="sub" style="margin:0 0 8px">Выполняются в каждом рилсе.</p>
     <div id="ruleBox"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="ruleNew" placeholder="Например: не начинай со слова «слушай»"><button class="btn main" id="addRule" style="flex:none;width:96px">Добавить</button></div>
     <span class="mono sec">Эталоны</span>
-    <p class="sub" style="margin:0 0 8px">Рилсы, которые ты забрал. Модель берёт из них ритм и подачу.</p>
     <div id="refBox"></div>
     <span class="mono sec">Мой голос</span>
-    <p class="sub" style="margin:0 0 4px">Копится из отметок «моё» и «чужое» и из того, что добавишь ниже.</p>
     <div id="voiceBox"></div>
     <input type="text" id="voiceNew" placeholder="Слово или фраза, например: чирикаю нормально" style="margin-top:12px">
     <div style="display:flex;gap:10px;margin-top:10px"><button class="btn" id="addForeign">Не беру</button><button class="btn main" id="addOwn">Беру</button></div>
@@ -267,7 +269,6 @@
   <section class="screen" id="s6">
     <div class="mono" id="planFormat">Каркас</div>
     <h1 id="planTitle" style="font-size:26px">Подбираю…</h1>
-    <p class="sub">Оставь нужные пункты, поправь формулировку и добавь свою фразу из опыта. Чем больше своего, тем живее рилс.</p>
     <div id="planSkel" class="skel"><i></i><i></i><i></i><i></i></div>
     <div id="planList"></div>
   </section>
@@ -367,6 +368,7 @@ function setMode(m) {
   setSeg('modeSeg', m === 'idea' ? 1 : 0);
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   $('next1').textContent = m === 'idea' ? 'Подобрать каркас' : 'Дальше';
+  typeInto(m === 'idea' ? 'typed2' : 'typed1');
   updateNext();
 }
 function updateNext() { $('next1').disabled = S.mode === 'idea' ? !$('ideaTopic').value.trim() : !$('thought').value.trim(); }
@@ -437,16 +439,31 @@ $('saveIdea').onclick = async () => {
 /* ---------- сверка ---------- */
 function renderSeg() {
   for (const id of ['seg', 'seg2']) {
-    setSeg(id, DURS.indexOf(S.seconds));
-    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', +b.dataset.d === S.seconds));
+    const box = $(id), i = Math.max(0, DURS.indexOf(S.seconds));
+    box.querySelector('input').value = i; box.querySelector('b').textContent = S.seconds;
   }
 }
-document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { S.seconds = +b.dataset.d; hap(); renderSeg(); });
-document.querySelectorAll('#seg2 button').forEach(b => b.onclick = async () => {
-  S.seconds = +b.dataset.d; hap(); renderSeg();
-  try { await api('/api/prefs', { method: 'POST', json: { seconds: S.seconds } }); toast('Длина по умолчанию: ' + S.seconds + ' с'); } catch (e) { toast(e.message, true); }
-});
+for (const id of ['seg', 'seg2']) {
+  const inp = $(id).querySelector('input');
+  inp.oninput = () => { const v = DURS[+inp.value]; if (v !== S.seconds) { S.seconds = v; hap(); renderSeg(); } };
+  if (id === 'seg2') inp.onchange = async () => {
+    try { await api('/api/prefs', { method: 'POST', json: { seconds: S.seconds } }); toast('Длина по умолчанию: ' + S.seconds + ' с'); } catch (e) { toast(e.message, true); }
+  };
+}
 
+/* печатающийся заголовок */
+const PHRASES = {
+  typed1: ['Слышь, хватит тянуть. Жми и говори.', 'Соберись, тряпка. Одна кнопка.', 'Мысль сама себя не запишет.', 'Не гладко — не страшно. Начни.'],
+  typed2: ['Тема есть? Выкладывай, не тяни.', 'Одна тема. Остальное сделаю я.', 'Хватит копить идеи. Давай в дело.'],
+};
+const typing = {};
+function typeInto(id) {
+  const el = $(id), list = PHRASES[id]; clearTimeout(typing[id]);
+  let k = (typing[id + 'k'] = ((typing[id + 'k'] ?? -1) + 1) % list.length), t = list[k], n = 0;
+  el.textContent = '';
+  const tick = () => { n++; el.textContent = t.slice(0, n); typing[id] = setTimeout(n < t.length ? tick : () => { typing[id] = setTimeout(() => typeInto(id), 4500); }, n < t.length ? 38 : 0); };
+  tick();
+}
 function renderMoods(scroll) {
   const g = $('moods'); g.innerHTML = ''; const dots = $('dots'); dots.innerHTML = '';
   MOODS.forEach(([k, n, h]) => {
