@@ -497,3 +497,39 @@ def test_extract_parser_tolerates_separators_and_models_without_variants_get_top
     res = Writer(llm, make_settings(), Store(":memory:")).blocks(1, DICT, 30)
     assert len(calls) == 3 and "НЕПОЛНЫЙ" in calls[1]
     assert all(len({v["text"] for v in b["variants"]}) == 3 for b in res["blocks"])
+
+
+def test_rules_refs_idea_mode_and_done_flow():
+    def llm(system, user):
+        if system.startswith("Ты продюсер рилсов"):
+            return ("ФОРМАТ: 3 флага\nЗАГОЛОВОК: Три зелёных флага продакта\n"
+                    "ПУНКТ: Он считает деньги раньше экранов | на каком проекте ты это видел?\n"
+                    "ПУНКТ: Он режет скоуп сам | что ты отрезал последним?\nПУНКТ: Он показывает прототип в первый день")
+        if system.startswith("Ты редактор-помощник"):
+            return ANALYSIS_FULL
+        return _blocks_reply()
+
+    settings = make_settings()
+    store = Store(":memory:")
+    client = TestClient(create_app(settings, store, Writer(llm, settings, store), transcriber=lambda s, a, n: "x"))
+    plan = client.post("/api/idea/plan", headers=H(), json={"topic": "3 зелёных флага продакта", "takes": "Я люблю цифры."}).json()
+    assert plan["format"] == "3 флага" and len(plan["points"]) == 3 and plan["points"][0]["ask"].startswith("на каком")
+    pts = [{"claim": p["claim"], "keep": i != 2, "proof": "На Самокате мы считали каждую доставку." if i == 0 else ""} for i, p in enumerate(plan["points"])]
+    mat = client.post("/api/idea/material", headers=H(), json={"topic": "3 зелёных флага продакта", "takes": "Я люблю цифры. Скоуп режу сам.", "points": pts}).json()
+    assert "Он считает деньги раньше экранов." in mat["text"] and "показывает прототип" not in mat["text"]
+    assert "На Самокате мы считали каждую доставку." in mat["text"] and mat["idea_id"]
+    assert client.post("/api/idea/material", headers=H(), json={"topic": "т", "points": [{"claim": "х", "keep": False}]}).status_code == 422
+    # правила и эталоны попадают в системный промпт
+    rid = client.post("/api/rules", headers=H(), json={"body": "Не начинай со слова «слушай»"}).json()["id"]
+    assert client.get("/api/rules", headers=H()).json()["rules"][0]["body"].startswith("Не начинай")
+    blocks = client.post("/api/blocks", headers=H(), json={"text": DICT, "seconds": 30}).json()
+    state = {"blocks": [{**b, "idx": 0, "locked": False} for b in blocks["blocks"]]}
+    reel_id = client.post("/api/reels", headers=H(), json={"raw_text": DICT, "seconds": 30, "mood": "dry", "state": state}).json()["id"]
+    assert client.post(f"/api/reels/{reel_id}/done", headers=H()).json() == {"ok": True}
+    refs = client.get("/api/refs", headers=H()).json()["refs"]
+    assert len(refs) == 1 and refs[0]["mood"] == "dry"
+    sysm = Writer(llm, settings, store)._blocks_system(42)
+    assert "Не начинай со слова" in sysm and refs[0]["body"] in sysm
+    client.delete(f"/api/rules/{rid}", headers=H())
+    client.delete(f"/api/refs/{refs[0]['id']}", headers=H())
+    assert client.get("/api/rules", headers=H()).json()["rules"] == [] and client.get("/api/refs", headers=H()).json()["refs"] == []

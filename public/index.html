@@ -12,14 +12,15 @@
     --ease:cubic-bezier(.22,.9,.3,1);
     --top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));
     --side:max(22px, calc((100% - 560px) / 2));
+    --tabh:calc(58px + env(safe-area-inset-bottom));
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { height:100%; margin:0; background:var(--bg); color:var(--ink);
+  html,body { height:100%; overflow:hidden; margin:0; background:var(--bg); color:var(--ink);
     font:16px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
   button { font-family:inherit; color:inherit; }
   .mono { font:500 11px/1.3 ui-monospace,"SF Mono",Menlo,monospace; letter-spacing:.09em; text-transform:uppercase; color:var(--mute); }
 
-  #app { position:fixed; inset:0; overflow:hidden; }
+  #app { position:fixed; inset:0; overflow:hidden; overflow:clip; }
   .top { position:absolute; top:0; left:0; right:0; height:calc(52px + var(--top)); padding:var(--top) var(--side) 0; display:flex; align-items:center; justify-content:space-between; z-index:10; background:var(--bg); }
   .top button { background:none; border:0; min-height:44px; padding:0; font:600 15px/1 inherit; display:flex; align-items:center; gap:4px; }
   .top svg { width:16px; height:16px; }
@@ -32,14 +33,35 @@
 
   /* кнопки: одна главная, одна контурная, одинаковые по размеру везде */
   .bar { position:absolute; left:0; right:0; bottom:0; padding:12px var(--side) calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(transparent,var(--bg) 26%); z-index:9;
-    display:flex; gap:10px; transform:translateY(120%); transition:transform .4s var(--ease); }
-  .bar.on { transform:none; }
+    display:flex; gap:10px; transform:translateY(120%); visibility:hidden; transition:transform .4s var(--ease), visibility 0s .4s; }
+  .bar.on { transform:none; visibility:visible; transition:transform .4s var(--ease), visibility 0s; }
+  .bar.up { bottom:var(--tabh); padding-bottom:10px; }
+  .screen.tabbed { padding-bottom:calc(150px + var(--tabh)); }
   .btn { flex:1; height:52px; border-radius:14px; padding:0 14px; font:600 16px/1 inherit; display:flex; align-items:center; justify-content:center; white-space:nowrap;
     border:1px solid var(--line); background:var(--bg); color:var(--ink); transition:transform .15s var(--ease), opacity .2s; }
   .btn.main { background:var(--ink); color:var(--bg); border-color:var(--ink); }
   .btn:active { transform:scale(.97); }
   .btn:disabled { opacity:.35; }
   .link { background:none; border:0; padding:0 4px; min-height:44px; font:600 14px/1 inherit; color:var(--ink); text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--line); }
+
+  /* нижняя панель вкладок */
+  .tabs { position:absolute; left:0; right:0; bottom:0; height:var(--tabh); padding:0 var(--side) env(safe-area-inset-bottom); display:flex; background:var(--bg); border-top:1px solid var(--line); z-index:11; transform:translateY(110%); transition:transform .4s var(--ease); }
+  .tabs.on { transform:none; }
+  .tabs button { flex:1; border:0; background:none; display:grid; place-items:center; align-content:center; gap:3px; color:var(--mute); font:600 11px/1 inherit; font-family:inherit; min-height:50px; }
+  .tabs button svg { width:24px; height:24px; }
+  .tabs button.on { color:var(--ink); }
+  .pt { border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-top:10px; display:grid; gap:8px; }
+  .pt.off { opacity:.45; }
+  .pt textarea { min-height:0; padding:10px 12px; font-size:15px; border-radius:12px; }
+  .pt .ask { color:var(--mute); font-size:14px; }
+  .pt-h { display:flex; align-items:flex-start; gap:10px; }
+  .pt-h textarea { flex:1; font-weight:600; }
+  .chk { flex:none; width:44px; height:44px; border:1px solid var(--line); border-radius:12px; background:none; display:grid; place-items:center; }
+  .chk.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .chk svg { width:20px; height:20px; }
+  .sec { display:block; margin:22px 0 8px; }
+  .del { background:none; border:0; min-width:44px; min-height:44px; display:grid; place-items:center; padding:0; color:var(--mute); }
+  .strip.wrap { margin:8px 0 0; padding:0; }
 
   /* запись */
   .stage { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:300px; }
@@ -83,7 +105,7 @@
   .row .hint { display:block; color:var(--mute); font-size:13px; line-height:1.35; margin-top:1px; }
   .row svg { width:20px; height:20px; flex:none; }
   .seg { position:relative; display:flex; background:var(--soft); border-radius:12px; padding:3px; margin-top:8px; }
-  .seg i { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/4); background:var(--bg); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition:transform .35s var(--ease); }
+  .seg i { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/var(--n,4)); background:var(--bg); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition:transform .35s var(--ease); }
   .seg button { position:relative; flex:1; border:0; background:none; min-height:44px; font:600 16px inherit; font-family:inherit; color:var(--mute); }
   .seg button.on { color:var(--ink); }
   .stagger > * { opacity:0; transform:translateY(12px); }
@@ -163,26 +185,35 @@
 <div id="app">
   <div class="top">
     <button id="back" aria-label="Назад" style="visibility:hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Назад</button>
-    <div style="display:flex;gap:18px"><button id="voiceBtn">Мой голос</button><button id="ideasBtn">Идеи</button></div>
   </div>
 
-  <section class="screen on" id="s1">
-    <div class="mono">Новая мысль</div>
-    <h1>Говори как думаешь</h1>
-    <p class="sub">Сбивчиво можно. Бот выберет главное и соберёт структуру.</p>
-    <div class="stage">
-      <button class="rec" id="rec" aria-label="Записать">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-        <span class="stop"></span>
-      </button>
-      <div class="wave" id="wave"></div>
-      <div class="timer mono" id="timer">&nbsp;</div>
-      <div class="status" id="status">Нажми и говори</div>
+  <section class="screen on tabbed" id="s1">
+    <div class="seg" id="modeSeg" style="--n:2;margin:0 0 14px"><i></i><button data-m="thought">Из мысли</button><button data-m="idea">Из идеи</button></div>
+    <div id="thoughtPane">
+      <div class="mono">Новая мысль</div>
+      <h1>Говори как думаешь</h1>
+      <p class="sub">Сбивчиво можно. Бот выберет главное и соберёт структуру из твоих слов.</p>
+      <div class="stage">
+        <button class="rec" id="rec" aria-label="Записать">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <span class="stop"></span>
+        </button>
+        <div class="wave" id="wave"></div>
+        <div class="timer mono" id="timer">&nbsp;</div>
+        <div class="status" id="status">Нажми и говори</div>
+      </div>
+      <div class="alt"><button class="link" id="typeToggle">или напиши текстом</button></div>
+      <div class="field" id="field">
+        <textarea id="thought" placeholder="Сырая речь, как есть. Бот ничего не придумывает за тебя."></textarea>
+        <div style="margin-top:4px"><button class="link" id="saveIdea">Сохранить в идеи</button></div>
+      </div>
     </div>
-    <div class="alt"><button class="link" id="typeToggle">или напиши текстом</button></div>
-    <div class="field" id="field">
-      <textarea id="thought" placeholder="Сырая речь, как есть. Бот ничего не придумывает за тебя."></textarea>
-      <div style="margin-top:4px"><button class="link" id="saveIdea">Сохранить в идеи</button></div>
+    <div id="ideaPane" style="display:none">
+      <div class="mono">Нет готовой истории</div>
+      <h1>Есть тема</h1>
+      <p class="sub">Дай тему и свои тейки. Я подберу формат и пункты, а факты из опыта добавишь ты.</p>
+      <input type="text" id="ideaTopic" placeholder="Например: 3 зелёных флага продакта">
+      <textarea id="ideaTakes" style="margin-top:10px;min-height:130px" placeholder="Твои тейки, как есть. Можно пусто."></textarea>
     </div>
   </section>
 
@@ -193,7 +224,7 @@
       <div class="card" id="summary"><div class="skel"><i></i><i></i></div></div>
       <div><div class="mono">Настроение</div><div class="car" id="moods"></div><div class="dots" id="dots"></div></div>
       <div><div class="mono">Длина</div>
-        <div class="seg" id="seg"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button><button data-d="60">60 с</button></div></div>
+        <div class="seg" id="seg" style="--n:4"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button><button data-d="60">60 с</button></div></div>
     </div>
   </section>
 
@@ -201,30 +232,55 @@
     <h1 id="reelTitle" style="font-size:26px">Рилс по блокам</h1><div class="mono" id="reelMeta" style="margin-bottom:6px"></div>
     <div id="loading" class="skel" style="display:none"><i></i><i></i><i></i><i></i></div>
     <div id="blocks"></div>
-    <div id="draftRow" style="display:none;margin-top:12px"><button class="btn" id="saveDraft" style="width:100%">Сохранить черновик</button></div>
+    <div id="draftRow" style="display:none;margin-top:12px;gap:10px"><button class="btn" id="saveDraft">Сохранить черновик</button><button class="btn main" id="doneReel">Забрать</button></div>
     <div id="textView" style="display:none"><div class="mono">Склеенный текст</div><div class="text" id="text"></div></div>
   </section>
 
-  <section class="screen" id="s4">
-    <div class="mono">Банк</div>
-    <h1>Идеи</h1>
-    <div id="draftList"></div><div class="mono" id="ideaHead" style="margin-top:18px">Мысли</div><div id="ideaList" class="sub">Загрузка…</div>
+  <section class="screen tabbed" id="s4">
+    <div class="mono">Всё, что накоплено</div>
+    <h1>Библиотека</h1>
+    <div class="seg" id="libSeg" style="--n:3"><i></i><button data-l="draft">Черновики</button><button data-l="idea">Идеи</button><button data-l="done">Готовые</button></div>
+    <div id="libList" style="margin-top:14px"></div>
   </section>
 
-  <section class="screen" id="s5">
-    <div class="mono">Что бот знает</div>
-    <h1>Мой голос</h1>
-    <p class="sub">Копится из твоих отметок «моё» и «чужое». Любую строку можно убрать.</p>
+  <section class="screen tabbed" id="s5">
+    <div class="mono">Настройки и голос</div>
+    <h1>Профиль</h1>
+    <span class="mono sec">По умолчанию</span>
+    <div class="seg" id="seg2" style="--n:4;margin-top:0"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button><button data-d="60">60 с</button></div>
+    <div class="strip wrap" id="moodPref"></div>
+    <span class="mono sec">Правила</span>
+    <p class="sub" style="margin:0 0 8px">Выполняются в каждом рилсе.</p>
+    <div id="ruleBox"></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="ruleNew" placeholder="Например: не начинай со слова «слушай»"><button class="btn main" id="addRule" style="flex:none;width:96px">Добавить</button></div>
+    <span class="mono sec">Эталоны</span>
+    <p class="sub" style="margin:0 0 8px">Рилсы, которые ты забрал. Модель берёт из них ритм и подачу.</p>
+    <div id="refBox"></div>
+    <span class="mono sec">Мой голос</span>
+    <p class="sub" style="margin:0 0 4px">Копится из отметок «моё» и «чужое» и из того, что добавишь ниже.</p>
     <div id="voiceBox"></div>
-    <div class="mono" style="margin:20px 0 8px;display:block">Добавить своё слово или фразу</div>
-    <input type="text" id="voiceNew" placeholder="Например: чирикаю нормально">
-    <a href="/arena.html" class="link" style="display:inline-block;margin:22px 0 0">Арена моделей: сравнить тексты</a>
+    <input type="text" id="voiceNew" placeholder="Слово или фраза, например: чирикаю нормально" style="margin-top:12px">
     <div style="display:flex;gap:10px;margin-top:10px"><button class="btn" id="addForeign">Не беру</button><button class="btn main" id="addOwn">Беру</button></div>
+    <a href="/arena.html" class="link" style="display:inline-block;margin:22px 0 0">Арена моделей: сравнить тексты</a>
   </section>
 
-  <div class="bar" id="bar1"><button class="btn main" id="next1" disabled>Дальше</button></div>
+  <section class="screen" id="s6">
+    <div class="mono" id="planFormat">Каркас</div>
+    <h1 id="planTitle" style="font-size:26px">Подбираю…</h1>
+    <p class="sub">Оставь нужные пункты, поправь формулировку и добавь свою фразу из опыта. Чем больше своего, тем живее рилс.</p>
+    <div id="planSkel" class="skel"><i></i><i></i><i></i><i></i></div>
+    <div id="planList"></div>
+  </section>
+
+  <div class="bar up" id="bar1"><button class="btn main" id="next1" disabled>Дальше</button></div>
   <div class="bar" id="bar2"><button class="btn main" id="gen">Собрать рилс</button></div>
+  <div class="bar" id="bar6"><button class="btn main" id="planGo">Собрать из этого</button></div>
   <div class="bar" id="bar3"><button class="btn" id="stitch">Склеить швы</button><button class="btn main" id="copy">Скопировать</button></div>
+  <nav class="tabs on" id="tabs" aria-label="Разделы">
+    <button data-t="1" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Создать</button>
+    <button data-t="4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Библиотека</button>
+    <button data-t="5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
+  </nav>
   <div class="sel" id="sel"><button id="markOwn">Моё</button><button id="markForeign">Чужое</button></div>
 
   <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -257,7 +313,7 @@ const DURS = [15, 30, 45, 60];
 const MOODS = [['friend','По-дружески','тепло, как другу за столом: признание, поворот'],['dry','Сухая ирония','серьёзное лицо, смешная суть, аналогия до абсурда'],['bold','Дерзко','спорит с общепринятым, рубленые фразы, честная уступка'],['expert','Экспертно','ровно и сухо: тезис, факт, вердикт']];
 const MOOD_NAME = Object.fromEntries(MOODS.map(m => [m[0], m[1]]));
 const ACC = { hook:'хук', setup:'завязку', turn:'поворот', end:'концовку' };
-const S = { reelId:null, mood:'friend', recMood:null, seconds:30, ideaId:null, step:1, blocks:[], view:'blocks', stitched:null };
+const S = { mode:'thought', lib:'draft', origin:1, backTo:null, prefMood:'auto', reelId:null, mood:'friend', recMood:null, seconds:30, ideaId:null, step:1, blocks:[], view:'blocks', stitched:null };
 
 /* ---------- сеть ---------- */
 async function api(path, opts = {}) {
@@ -279,20 +335,43 @@ function toast(text, err) {
 }
 
 /* ---------- навигация ---------- */
-const bars = { 1:'bar1', 2:'bar2', 3:'bar3' };
+const bars = { 1:'bar1', 2:'bar2', 3:'bar3', 6:'bar6' };
+const TABBED = [1, 4, 5];
 function go(n) {
   S.step = n;
-  document.querySelectorAll('.screen').forEach((s, i) => { const k = i + 1; s.classList.toggle('on', k === n); s.classList.toggle('past', k < n); });
+  document.querySelectorAll('.screen').forEach(sc => { const k = +sc.id.slice(1); sc.classList.toggle('on', k === n); sc.classList.toggle('past', k < n && !TABBED.includes(n)); });
   Object.entries(bars).forEach(([k, id]) => $(id).classList.toggle('on', +k === n));
-  $('back').style.visibility = n === 1 ? 'hidden' : 'visible';
+  $('tabs').classList.toggle('on', TABBED.includes(n));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', +b.dataset.t === n));
+  $('back').style.visibility = TABBED.includes(n) ? 'hidden' : 'visible';
   $('sel').classList.remove('on');
-  if (n === 4) { loadDrafts(); loadIdeas(); }
-  if (n === 5) loadVoice();
+  if (n === 4) loadLibrary();
+  if (n === 5) loadProfile();
   document.querySelector('#s' + n).scrollTop = 0;
 }
-$('back').onclick = () => { hap(); if (S.step === 3 && S.view === 'text') { showBlocks(); return; } go(S.step >= 4 ? 1 : S.step - 1); };
-$('ideasBtn').onclick = () => { hap(); go(4); };
-$('voiceBtn').onclick = () => { hap(); go(5); };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { hap(); go(+b.dataset.t); });
+$('back').onclick = () => {
+  hap();
+  if (S.step === 3 && S.view === 'text') { showBlocks(); return; }
+  if (S.step === 3) { go(S.backTo || 2); S.backTo = null; return; }
+  if (S.step === 2) { go(S.origin === 6 ? 6 : 1); return; }
+  go(1);
+};
+function setSeg(segId, idx) { const i = $(segId).querySelector('i'); if (i) i.style.transform = `translateX(${idx * 100}%)`; }
+
+/* режим на экране «Создать»: из мысли или из идеи */
+function setMode(m) {
+  S.mode = m;
+  $('thoughtPane').style.display = m === 'thought' ? '' : 'none';
+  $('ideaPane').style.display = m === 'idea' ? '' : 'none';
+  setSeg('modeSeg', m === 'idea' ? 1 : 0);
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('next1').textContent = m === 'idea' ? 'Подобрать каркас' : 'Дальше';
+  updateNext();
+}
+function updateNext() { $('next1').disabled = S.mode === 'idea' ? !$('ideaTopic').value.trim() : !$('thought').value.trim(); }
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { hap(); setMode(b.dataset.m); });
+$('ideaTopic').oninput = updateNext;
 
 /* ---------- запись с волной ---------- */
 const BARS = 28;
@@ -333,7 +412,7 @@ $('rec').onclick = async () => {
         const { text } = await api('/api/voice', { method: 'POST', body: fd });
         const t = $('thought'); t.value = (t.value ? t.value.trim() + '\n' : '') + text;
         $('field').classList.add('on'); $('status').textContent = 'Готово. Можно поправить руками.';
-        $("next1").disabled = !$("thought").value.trim(); go(1); hap('light');
+        updateNext(); go(1); hap('light');
       } catch (e) { $('status').textContent = ''; toast('Не распознал: ' + e.message, true); }
     };
     mediaRec.start();
@@ -347,7 +426,7 @@ $('rec').onclick = async () => {
   }
 };
 $('typeToggle').onclick = () => { $('field').classList.toggle('on'); if ($('field').classList.contains('on')) setTimeout(() => $('thought').focus(), 300); };
-$('thought').oninput = () => { $('next1').disabled = !$('thought').value.trim(); };
+$('thought').oninput = updateNext;
 
 $('saveIdea').onclick = async () => {
   const text = $('thought').value.trim(); if (!text) return;
@@ -357,10 +436,16 @@ $('saveIdea').onclick = async () => {
 
 /* ---------- сверка ---------- */
 function renderSeg() {
-  $('seg').querySelector('i').style.transform = `translateX(${DURS.indexOf(S.seconds) * 100}%)`;
-  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', +b.dataset.d === S.seconds));
+  for (const id of ['seg', 'seg2']) {
+    setSeg(id, DURS.indexOf(S.seconds));
+    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', +b.dataset.d === S.seconds));
+  }
 }
 document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { S.seconds = +b.dataset.d; hap(); renderSeg(); });
+document.querySelectorAll('#seg2 button').forEach(b => b.onclick = async () => {
+  S.seconds = +b.dataset.d; hap(); renderSeg();
+  try { await api('/api/prefs', { method: 'POST', json: { seconds: S.seconds } }); toast('Длина по умолчанию: ' + S.seconds + ' с'); } catch (e) { toast(e.message, true); }
+});
 
 function renderMoods(scroll) {
   const g = $('moods'); g.innerHTML = ''; const dots = $('dots'); dots.innerHTML = '';
@@ -379,8 +464,13 @@ function field(label, text, dim) {
   const p = document.createElement('p'); p.textContent = text; if (dim) p.className = 'dim'; d.append(l, p); return d;
 }
 $('next1').onclick = async () => {
+  hap();
+  if (S.mode === 'idea') { planIdea(); return; }
   const text = $('thought').value.trim(); if (!text) return;
-  hap(); renderSeg(); S.recMood = null; renderMoods();
+  S.origin = 1; startUnderstand(text);
+};
+async function startUnderstand(text) {
+  renderSeg(); S.recMood = null; renderMoods();
   $('summary').innerHTML = '<div class="skel"><i></i><i></i></div>';
   go(2);
   try {
@@ -396,10 +486,10 @@ $('next1').onclick = async () => {
       c.append(d);
     }
     if (u.drop) c.append(field('Выброшу', u.drop, true));
-    if (u.mood) { S.recMood = u.mood; S.mood = u.mood; renderMoods(); }
+    if (u.mood) { S.recMood = u.mood; S.mood = S.prefMood !== 'auto' ? S.prefMood : u.mood; renderMoods(); }
     if (!c.children.length) c.textContent = 'Не смог разобрать мысль, но рилс всё равно соберу.';
   } catch (e) { $('summary').textContent = 'Не удалось свериться. Можно собирать рилс.'; toast(e.message, true); }
-};
+}
 
 /* ---------- рилс по блокам ---------- */
 function chosenMap(except) {
@@ -441,7 +531,7 @@ function renderBlocks() {
     };
     box.append(el);
   });
-  $('draftRow').style.display = S.blocks.length ? '' : 'none';
+  $('draftRow').style.display = S.blocks.length ? 'flex' : 'none';
   updateMeta();
 }
 async function more(i, feedback, mood) {
@@ -547,83 +637,146 @@ async function mark(kind) {
 }
 $('markOwn').onclick = () => mark('own'); $('markForeign').onclick = () => mark('foreign');
 
-/* ---------- черновики ---------- */
-$('saveDraft').onclick = async () => {
-  const raw = $('thought').value.trim(); if (!raw || !S.blocks.length) return; hap();
-  try {
-    const state = { blocks: S.blocks.map(({ loading, ...b }) => b), corrections: S.corrections || [] };
-    const r = await api('/api/reels', { method: 'POST', json: { id: S.reelId, idea_id: S.ideaId, raw_text: raw, seconds: S.seconds, mood: S.mood, state } });
-    S.reelId = r.id; toast('Черновик сохранён');
-  } catch (e) { toast(e.message, true); }
+/* ---------- черновики, готовые ---------- */
+async function saveReel(status) {
+  const raw = $('thought').value.trim(); if (!raw || !S.blocks.length) return null;
+  const state = { blocks: S.blocks.map(({ loading, ...b }) => b), corrections: S.corrections || [] };
+  const r = await api('/api/reels', { method: 'POST', json: { id: S.reelId, idea_id: S.ideaId, raw_text: raw, seconds: S.seconds, mood: S.mood, state, status } });
+  S.reelId = r.id; return r.id;
+}
+$('saveDraft').onclick = async () => { hap(); try { if (await saveReel('draft')) toast('Черновик сохранён'); } catch (e) { toast(e.message, true); } };
+$('doneReel').onclick = async () => {
+  hap('medium');
+  try { const id = await saveReel('draft'); if (!id) return; await api('/api/reels/' + id + '/done', { method: 'POST' }); toast('Забрано. Этот рилс теперь эталон'); }
+  catch (e) { toast(e.message, true); }
 };
 async function openDraft(id) {
   try {
     const r = await api('/api/reels/' + id);
-    $('thought').value = r.raw_text; $('field').classList.add('on'); $('next1').disabled = false;
+    $('thought').value = r.raw_text; $('field').classList.add('on'); updateNext();
     S.reelId = r.id; S.ideaId = r.idea_id; S.seconds = r.seconds; S.mood = r.mood; S.stitched = null; S.corrections = r.state.corrections || [];
-    S.blocks = r.state.blocks; renderSeg(); go(3); $('loading').style.display = 'none'; showBlocks();
+    S.blocks = r.state.blocks; S.backTo = 4; renderSeg(); go(3); $('loading').style.display = 'none'; showBlocks();
   } catch (e) { toast(e.message, true); }
 }
-async function loadDrafts() {
-  const box = $('draftList'); box.innerHTML = '';
-  try {
-    const { reels } = await api('/api/reels'); const list = reels.filter(r => r.status === 'draft'); if (!list.length) return;
-    const l = document.createElement('div'); l.className = 'mono'; l.textContent = 'Черновики'; box.append(l);
-    const g = document.createElement('div'); g.className = 'group'; g.style.marginTop = '8px';
-    list.forEach(r => {
-      const row = document.createElement('button'); row.className = 'row';
-      row.innerHTML = '<span class="t"><span class="tx"></span><span class="hint"></span></span>' + ICON_NEXT;
-      row.querySelector('.tx').textContent = r.title; row.querySelector('.hint').textContent = r.seconds + ' с · ' + (MOOD_NAME[r.mood] || '');
-      row.onclick = () => { hap(); openDraft(r.id); }; g.append(row);
-    });
-    box.append(g);
-  } catch (e) { /* список мыслей ниже покажет ошибку сети */ }
-}
 
-/* ---------- идеи ---------- */
-async function loadIdeas() {
-  const box = $('ideaList');
-  try {
-    const { ideas } = await api('/api/ideas');
-    if (!ideas.length) { box.className = 'sub'; box.textContent = 'Пока пусто. На первом экране нажми «Сохранить в идеи».'; return; }
-    box.className = ''; box.innerHTML = '';
-    ideas.forEach(i => {
-      const d = document.createElement('div'); d.className = 'idea';
-      const b = document.createElement('b'); b.textContent = i.title;
-      const p = document.createElement('p'); p.textContent = (i.raw_text || '').slice(0, 110);
-      const bt = document.createElement('button'); bt.className = 'btn'; bt.textContent = 'Взять в работу';
-      bt.onclick = () => { $('thought').value = i.raw_text; S.ideaId = i.id; $('field').classList.add('on'); $('next1').disabled = false; go(1); };
-      d.append(b, p, bt); box.append(d);
-    });
-  } catch (e) { box.className = 'sub'; box.textContent = e.message; }
+/* ---------- библиотека ---------- */
+const LIB_EMPTY = { draft: 'Черновиков нет. Собери рилс и нажми «Сохранить черновик».', idea: 'Идей нет. На экране «Создать» нажми «Сохранить в идеи».', done: 'Готовых рилсов нет. Они появятся, когда нажмёшь «Забрать».' };
+function setLib(l) { S.lib = l; setSeg('libSeg', ['draft', 'idea', 'done'].indexOf(l)); document.querySelectorAll('#libSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === l)); }
+document.querySelectorAll('#libSeg button').forEach(b => b.onclick = () => { hap(); setLib(b.dataset.l); loadLibrary(); });
+function libRow(title, hint, onOpen, onDelete) {
+  const r = document.createElement('div'); r.className = 'row';
+  const t = document.createElement('button'); t.style.cssText = 'flex:1;background:none;border:0;padding:0;text-align:left;min-height:44px';
+  t.innerHTML = '<span class="t"><span class="tx"></span><span class="hint"></span></span>';
+  t.querySelector('.tx').textContent = title; t.querySelector('.hint').textContent = hint; t.onclick = () => { hap(); onOpen(); };
+  r.append(t);
+  if (onDelete) { const x = document.createElement('button'); x.className = 'del'; x.setAttribute('aria-label', 'Удалить');
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.onclick = async ev => { ev.stopPropagation(); hap(); await onDelete(); }; r.append(x); }
+  return r;
 }
-
-async function loadVoice() {
-  const box = $('voiceBox'); box.innerHTML = '<div class="skel"><i></i><i></i></div>';
+async function loadLibrary() {
+  setLib(S.lib); const box = $('libList'); box.innerHTML = '<div class="skel"><i></i><i></i></div>';
   try {
-    const m = await api('/api/marks'); box.innerHTML = '';
-    [['own', 'Беру'], ['foreign', 'Не беру']].forEach(([kind, title]) => {
-      const l = document.createElement('span'); l.className = 'mono'; l.style.cssText = 'display:block;margin:14px 0 8px'; l.textContent = title; box.append(l);
-      const items = m[kind] || [];
-      if (!items.length) { const e = document.createElement('p'); e.className = 'sub'; e.style.margin = '0'; e.textContent = 'Пока пусто. Выделяй фразы в готовом тексте.'; box.append(e); return; }
-      const g = document.createElement('div'); g.className = 'group';
-      items.forEach(ph => { const r = document.createElement('div'); r.className = 'row';
-        const t = document.createElement('span'); t.className = 't'; t.textContent = ph;
-        const x = document.createElement('button'); x.setAttribute('aria-label', 'Убрать'); x.style.cssText = 'background:none;border:0;min-width:44px;min-height:44px;display:grid;place-items:center;padding:0';
-        x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-        x.onclick = async () => { hap(); try { await api('/api/marks/delete', { method:'POST', json:{ phrase: ph } }); loadVoice(); } catch (e) { toast(e.message, true); } };
-        r.append(t, x); g.append(r); });
-      box.append(g);
-    });
+    let rows = [];
+    if (S.lib === 'idea') {
+      const { ideas } = await api('/api/ideas');
+      rows = ideas.map(i => libRow(i.title, (i.raw_text || '').slice(0, 90), () => { $('thought').value = i.raw_text; S.ideaId = i.id; $('field').classList.add('on'); setMode('thought'); go(1); }));
+    } else {
+      const { reels } = await api('/api/reels');
+      rows = reels.filter(r => r.status === S.lib).map(r => libRow(r.title, r.seconds + ' с · ' + (MOOD_NAME[r.mood] || ''), () => openDraft(r.id),
+        async () => { try { await api('/api/reels/' + r.id, { method: 'DELETE' }); loadLibrary(); } catch (e) { toast(e.message, true); } }));
+    }
+    box.innerHTML = '';
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = LIB_EMPTY[S.lib]; box.append(p); return; }
+    const g = document.createElement('div'); g.className = 'group'; rows.forEach(r => g.append(r)); box.append(g);
   } catch (e) { box.textContent = e.message; }
 }
+
+/* ---------- профиль ---------- */
+function renderMoodPref() {
+  const box = $('moodPref'); box.innerHTML = '';
+  [['auto', 'Настроение: авто']].concat(MOODS.map(m => [m[0], m[1]])).forEach(([k, n]) => {
+    const b = document.createElement('button'); b.textContent = n; if (S.prefMood === k) b.className = 'on';
+    b.onclick = async () => { S.prefMood = k; hap(); renderMoodPref(); try { await api('/api/prefs', { method: 'POST', json: { mood: k } }); } catch (e) { toast(e.message, true); } };
+    box.append(b);
+  });
+}
+function listBlock(box, items, text, onDel, empty) {
+  box.innerHTML = '';
+  if (!items.length) { const p = document.createElement('p'); p.className = 'sub'; p.style.margin = '0'; p.textContent = empty; box.append(p); return; }
+  const g = document.createElement('div'); g.className = 'group';
+  items.forEach(it => { const r = document.createElement('div'); r.className = 'row';
+    const t = document.createElement('span'); t.className = 't'; t.textContent = text(it);
+    const x = document.createElement('button'); x.className = 'del'; x.setAttribute('aria-label', 'Убрать');
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.onclick = async () => { hap(); try { await onDel(it); loadProfile(); } catch (e) { toast(e.message, true); } };
+    r.append(t, x); g.append(r); });
+  box.append(g);
+}
+async function loadProfile() {
+  renderSeg(); renderMoodPref();
+  try {
+    const [rules, refs, marks] = await Promise.all([api('/api/rules'), api('/api/refs'), api('/api/marks')]);
+    listBlock($('ruleBox'), rules.rules, r => r.body, r => api('/api/rules/' + r.id, { method: 'DELETE' }), 'Правил пока нет.');
+    listBlock($('refBox'), refs.refs, r => r.body.length > 140 ? r.body.slice(0, 140) + '…' : r.body, r => api('/api/refs/' + r.id, { method: 'DELETE' }), 'Пока пусто. Нажми «Забрать» на готовом рилсе.');
+    const box = $('voiceBox'); box.innerHTML = '';
+    [['own', 'Беру'], ['foreign', 'Не беру']].forEach(([kind, title]) => {
+      const l = document.createElement('span'); l.className = 'mono'; l.style.cssText = 'display:block;margin:14px 0 8px'; l.textContent = title; box.append(l);
+      const w = document.createElement('div'); box.append(w);
+      listBlock(w, marks[kind] || [], x => x, x => api('/api/marks/delete', { method: 'POST', json: { phrase: x } }), 'Пока пусто. Выделяй фразы в готовом тексте.');
+    });
+  } catch (e) { toast(e.message, true); }
+}
+$('addRule').onclick = async () => {
+  const body = $('ruleNew').value.trim(); if (!body) return;
+  try { await api('/api/rules', { method: 'POST', json: { body } }); $('ruleNew').value = ''; hap(); loadProfile(); } catch (e) { toast(e.message, true); }
+};
 async function addVoice(kind) {
   const phrase = $('voiceNew').value.trim(); if (!phrase) return;
-  try { await api('/api/marks', { method:'POST', json:{ phrase, kind } }); $('voiceNew').value = ''; hap(); loadVoice(); } catch (e) { toast(e.message, true); }
+  try { await api('/api/marks', { method:'POST', json:{ phrase, kind } }); $('voiceNew').value = ''; hap(); loadProfile(); } catch (e) { toast(e.message, true); }
 }
 $('addOwn').onclick = () => addVoice('own'); $('addForeign').onclick = () => addVoice('foreign');
 
-renderSeg(); renderMoods(false); go(1);
+/* ---------- из идеи: каркас, пункты, материал ---------- */
+S.plan = null;
+async function planIdea() {
+  const topic = $('ideaTopic').value.trim(); if (!topic) return;
+  S.origin = 6; $('planTitle').textContent = 'Подбираю…'; $('planFormat').textContent = 'Каркас'; $('planList').innerHTML = ''; $('planSkel').style.display = 'grid'; go(6);
+  try {
+    const plan = await api('/api/idea/plan', { method: 'POST', json: { topic, takes: $('ideaTakes').value.trim() } });
+    S.plan = plan.points.map(p => ({ ...p, keep: true, proof: '' }));
+    $('planFormat').textContent = 'Формат · ' + plan.format; $('planTitle').textContent = plan.title || topic; $('planSkel').style.display = 'none'; renderPlan();
+  } catch (e) { $('planSkel').style.display = 'none'; $('planTitle').textContent = 'Не вышло'; toast(e.message, true); }
+}
+function renderPlan() {
+  const box = $('planList'); box.innerHTML = '';
+  S.plan.forEach(p => {
+    const d = document.createElement('div'); d.className = 'pt' + (p.keep ? '' : ' off');
+    d.innerHTML = '<div class="pt-h"><textarea rows="2" aria-label="Пункт"></textarea><button class="chk" aria-label="Оставить пункт"></button></div><div class="ask"></div><textarea rows="2" placeholder="Твоя фраза из опыта (необязательно)" aria-label="Доказательство"></textarea>';
+    const [ta, proof] = d.querySelectorAll('textarea'); ta.value = p.claim; proof.value = p.proof;
+    ta.oninput = () => p.claim = ta.value; proof.oninput = () => p.proof = proof.value;
+    d.querySelector('.ask').textContent = p.ask || '';
+    const chk = d.querySelector('.chk'); chk.className = 'chk' + (p.keep ? ' on' : ''); chk.innerHTML = ICON_CHECK;
+    chk.onclick = () => { p.keep = !p.keep; hap(); renderPlan(); };
+    box.append(d);
+  });
+}
+$('planGo').onclick = async () => {
+  hap('medium'); $('planGo').disabled = true;
+  try {
+    const r = await api('/api/idea/material', { method: 'POST', json: { topic: $('ideaTopic').value.trim(), takes: $('ideaTakes').value.trim(), points: S.plan.map(({ claim, keep, proof }) => ({ claim, keep, proof })) } });
+    $('thought').value = r.text; S.ideaId = r.idea_id; $('field').classList.add('on'); startUnderstand(r.text);
+  } catch (e) { toast(e.message, true); }
+  $('planGo').disabled = false;
+};
+
+/* ---------- старт ---------- */
+(async () => {
+  try { const p = await api('/api/prefs'); S.seconds = p.seconds; S.prefMood = p.mood; if (p.mood !== 'auto') S.mood = p.mood; renderSeg(); renderMoods(false); } catch (e) {}
+  const reel = new URLSearchParams(location.search).get('reel');
+  if (reel) openDraft(+reel);
+})();
+setMode('thought'); setLib('draft'); renderSeg(); renderMoods(false); go(1);
 </script>
 </body>
 </html>

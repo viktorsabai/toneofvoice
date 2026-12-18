@@ -482,8 +482,13 @@ def top_up_variants(variants: list[dict], sentences: list[str], key: str, want: 
     return out
 
 
-def build_extract_system(spec_dir: Path, own_phrases=None, foreign_phrases=None) -> str:
+def build_extract_system(spec_dir: Path, own_phrases=None, foreign_phrases=None, rules=None, refs=None) -> str:
     parts = [_read(spec_dir, "voice.md"), _read(spec_dir, "extract.md")]
+    if rules:
+        parts.append("## Правила Виктора (выполняй всегда)\n\n" + "\n".join(f"- {r}" for r in rules))
+    if refs:
+        parts.append("## Его утверждённые рилсы (ориентир по ритму и подаче, содержание не переноси)\n\n"
+                     + "\n\n".join(f"Пример {i}:\n{r}" for i, r in enumerate(refs[:4], 1)))
     refs = spec_dir / "refs.md"
     if refs.exists() and refs.read_text(encoding="utf-8").strip():
         parts.append(refs.read_text(encoding="utf-8").strip())
@@ -668,3 +673,60 @@ def mood_block(mood: str | None) -> str:
         return ""
     return (f"Настроение: {m['title']}. {m['voice']}\n"
             f"Пример подачи на другом материале (копируй устройство, не слова): {m['sample']}")
+
+
+# ---- режим «Из идеи» ----
+PLAN_PROMPT = """Ты продюсер рилсов Виктора (продакт, сам делает бэкенд, фронтенд и дизайн). У него нет готовой истории, есть тема и, возможно, его тейки. Подбери подходящий формат и предложи кандидатов в пункты, которые он подтвердит или поправит. Ты не пишешь рилс.
+
+Форматы (выбери один): 3 флага, Миф и факт, Разбор, Суд, Моя ошибка.
+
+Ответь строго строками с метками, больше ничего:
+ФОРМАТ: название формата
+ЗАГОЛОВОК: рабочее название рилса, до 8 слов
+ПУНКТ: короткое утверждение одним предложением | вопрос к Виктору, на который он ответит из своего опыта одной фразой
+ПУНКТ: ...
+ПУНКТ: ...
+
+Правила: 3-5 пунктов. Пункт должен быть экспертным и проверяемым, без воды. Вопрос конкретный («на каком проекте ты это видел?»), не общий. Тейки Виктора учитывай и используй его формулировки. Никаких фактов, кейсов и цифр, которых он не называл. Только «я», никаких «мы»."""
+
+_POINT_RE = re.compile(r"^\s*ПУНКТ:\s*(.+?)(?:\s*\|\s*(.+))?$", re.MULTILINE)
+
+
+def parse_plan(raw: str) -> dict:
+    points = [{"id": i, "claim": m.group(1).strip(), "ask": (m.group(2) or "").strip()}
+              for i, m in enumerate(_POINT_RE.finditer(raw), 1)]
+    return {"format": grab_label(raw, "ФОРМАТ") or "3 флага", "title": grab_label(raw, "ЗАГОЛОВОК"), "points": points}
+
+
+def build_plan_message(topic: str, takes: str, fmt: str | None = None) -> str:
+    lines = ["Тема: " + topic.strip()]
+    if takes.strip():
+        lines += ["", "Тейки Виктора:", takes.strip()]
+    if fmt:
+        lines += ["", "Формат уже выбран: " + fmt]
+    return "\n".join(lines)
+
+
+def compose_material(topic: str, takes: str, points: list[dict]) -> str:
+    """Материал для обычного конвейера: тема, его тейки, подтверждённые им пункты и его фразы-доказательства.
+    Каждое предложение отдельно, чтобы сборка из предложений работала так же, как с диктовкой."""
+    out = []
+    t = topic.strip().rstrip(".!?")
+    if t:
+        out.append(t + ".")
+    for part in re.split(r"(?<=[.!?…])\s+|\n+", takes.strip()):
+        part = part.strip()
+        if part:
+            out.append(part if part[-1] in ".!?…" else part + ".")
+    for p in points:
+        if not p.get("keep", True):
+            continue
+        claim = (p.get("claim") or "").strip().rstrip(".")
+        if claim:
+            out.append(claim + ".")
+        proof = (p.get("proof") or "").strip()
+        for part in re.split(r"(?<=[.!?…])\s+|\n+", proof):
+            part = part.strip()
+            if part:
+                out.append(part if part[-1] in ".!?…" else part + ".")
+    return " ".join(out)

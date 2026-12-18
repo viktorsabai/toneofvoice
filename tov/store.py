@@ -59,6 +59,26 @@ SCHEMA = [
         created_at REAL NOT NULL,
         updated_at REAL NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        body TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS prefs (
+        user_id INTEGER NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        PRIMARY KEY (user_id, key)
+    )""",
+    """CREATE TABLE IF NOT EXISTS refs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        body TEXT NOT NULL,
+        mood TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL,
+        UNIQUE(user_id, body)
+    )""",
     """CREATE TABLE IF NOT EXISTS pending (
         user_id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -214,6 +234,49 @@ class Store:
 
     def delete_mark(self, user_id: int, phrase: str) -> None:
         self.db.execute("DELETE FROM marks WHERE user_id=? AND phrase=?", (user_id, phrase))
+
+    # --- настройки пользователя (длина и настроение по умолчанию) ---
+    def get_prefs(self, user_id: int) -> dict[str, str]:
+        rows = self.db.execute("SELECT key, value FROM prefs WHERE user_id=?", (user_id,)).rows
+        return {r["key"]: r["value"] for r in rows}
+
+    def set_pref(self, user_id: int, key: str, value: str) -> None:
+        self.db.execute(
+            "INSERT INTO prefs (user_id, key, value) VALUES (?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value",
+            (user_id, key, value),
+        )
+
+    # --- правила голоса и эталоны ---
+    def add_rule(self, user_id: int, body: str) -> int:
+        body = body.strip()
+        if not body:
+            raise ValueError("rule is empty")
+        res = self.db.execute("INSERT INTO rules (user_id, body, created_at) VALUES (?,?,?)", (user_id, body[:300], time.time()))
+        return int(res.last_insert_rowid)
+
+    def list_rules(self, user_id: int) -> list[dict]:
+        return self.db.execute("SELECT id, body FROM rules WHERE user_id=? ORDER BY id", (user_id,)).rows
+
+    def delete_rule(self, user_id: int, rule_id: int) -> None:
+        self.db.execute("DELETE FROM rules WHERE user_id=? AND id=?", (user_id, rule_id))
+
+    def add_ref(self, user_id: int, body: str, mood: str = "") -> None:
+        body = body.strip()
+        if not body:
+            raise ValueError("ref is empty")
+        self.db.execute(
+            "INSERT INTO refs (user_id, body, mood, created_at) VALUES (?,?,?,?) "
+            "ON CONFLICT(user_id, body) DO UPDATE SET created_at=excluded.created_at",
+            (user_id, body, mood, time.time()),
+        )
+
+    def list_refs(self, user_id: int, limit: int = 50) -> list[dict]:
+        return self.db.execute(
+            "SELECT id, body, mood FROM refs WHERE user_id=? ORDER BY created_at DESC, id DESC LIMIT ?", (user_id, limit)
+        ).rows
+
+    def delete_ref(self, user_id: int, ref_id: int) -> None:
+        self.db.execute("DELETE FROM refs WHERE user_id=? AND id=?", (user_id, ref_id))
 
     def list_marks(self, user_id: int, kind: str) -> list[str]:
         rows = self.db.execute(

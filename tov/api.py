@@ -59,6 +59,33 @@ class ArenaIn(BaseModel):
     models: list[str] = Field(min_length=1, max_length=4)
 
 
+class PlanIn(BaseModel):
+    topic: str = Field(min_length=1)
+    takes: str = ""
+    format: str | None = None
+
+
+class PointIn(BaseModel):
+    claim: str = ""
+    keep: bool = True
+    proof: str = ""
+
+
+class MaterialIn(BaseModel):
+    topic: str = Field(min_length=1)
+    takes: str = ""
+    points: list[PointIn]
+
+
+class PrefsIn(BaseModel):
+    seconds: int | None = None
+    mood: str | None = None  # "" или "auto" = рекомендация из разбора
+
+
+class RuleIn(BaseModel):
+    body: str = Field(min_length=1, max_length=300)
+
+
 class ReelIn(BaseModel):
     id: int | None = None
     idea_id: int | None = None
@@ -226,6 +253,73 @@ def create_app(
         if not row:
             raise HTTPException(404, "reel not found")
         return row
+
+    @app.post("/api/reels/{reel_id}/done")
+    def finish_reel(reel_id: int, uid: int = Depends(current_user)):
+        """«Забрать»: рилс готов, его текст становится эталоном для следующих."""
+        row = store.get_reel(uid, reel_id)
+        if not row:
+            raise HTTPException(404, "reel not found")
+        store.set_reel_status(uid, reel_id, "done")
+        text = reel.assembled(row["state"])
+        if text:
+            store.add_ref(uid, text, row["mood"])
+        return {"ok": True}
+
+    @app.post("/api/idea/plan")
+    def idea_plan(body: PlanIn, uid: int = Depends(current_user)):
+        try:
+            return writer.plan_idea(uid, body.topic, body.takes, body.format)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+
+    @app.post("/api/idea/material")
+    def idea_material(body: MaterialIn, uid: int = Depends(current_user)):
+        kept = [p for p in body.points if p.keep and p.claim.strip()]
+        if not kept:
+            raise HTTPException(422, "оставь хотя бы один пункт")
+        text = spec.compose_material(body.topic, body.takes, [p.model_dump() for p in body.points])
+        idea_id = store.add_idea(uid, reel.reel_title(body.topic), text)
+        return {"text": text, "idea_id": idea_id}
+
+    @app.get("/api/prefs")
+    def get_prefs(uid: int = Depends(current_user)):
+        p = store.get_prefs(uid)
+        return {"seconds": int(p.get("seconds", 30)), "mood": p.get("mood", "auto")}
+
+    @app.post("/api/prefs")
+    def set_prefs(body: PrefsIn, uid: int = Depends(current_user)):
+        if body.seconds is not None:
+            if body.seconds not in spec.DURATIONS:
+                raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+            store.set_pref(uid, "seconds", str(body.seconds))
+        if body.mood is not None:
+            if body.mood not in ("", "auto", *spec.MOODS):
+                raise HTTPException(422, "unknown mood")
+            store.set_pref(uid, "mood", body.mood or "auto")
+        return get_prefs(uid)
+
+    @app.get("/api/rules")
+    def list_rules(uid: int = Depends(current_user)):
+        return {"rules": store.list_rules(uid)}
+
+    @app.post("/api/rules")
+    def add_rule(body: RuleIn, uid: int = Depends(current_user)):
+        return {"id": store.add_rule(uid, body.body)}
+
+    @app.delete("/api/rules/{rule_id}")
+    def delete_rule(rule_id: int, uid: int = Depends(current_user)):
+        store.delete_rule(uid, rule_id)
+        return {"ok": True}
+
+    @app.get("/api/refs")
+    def list_refs(uid: int = Depends(current_user)):
+        return {"refs": store.list_refs(uid)}
+
+    @app.delete("/api/refs/{ref_id}")
+    def delete_ref(ref_id: int, uid: int = Depends(current_user)):
+        store.delete_ref(uid, ref_id)
+        return {"ok": True}
 
     @app.delete("/api/reels/{reel_id}")
     def delete_reel(reel_id: int, uid: int = Depends(current_user)):

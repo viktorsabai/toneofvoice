@@ -6,6 +6,7 @@ Telegram шлёт обновления на POST /api/telegram (вебхук). �
 from __future__ import annotations
 
 import hashlib
+import html as _html
 import hmac
 
 import httpx
@@ -45,17 +46,25 @@ class TgClient:
             raise RuntimeError(f"telegram {method}: {data.get('description')}")
         return data["result"]
 
-    def send(self, chat_id: int, text: str, keyboard: list | None = None) -> dict:
+    def send(self, chat_id: int, text: str, keyboard: list | None = None, html: bool = False) -> dict:
         p = {"chat_id": chat_id, "text": text}
+        if html:
+            p["parse_mode"] = "HTML"
         if keyboard:
             p["reply_markup"] = {"inline_keyboard": keyboard}
         return self.call("sendMessage", **p)
 
-    def edit(self, chat_id: int, message_id: int, text: str, keyboard: list | None = None) -> None:
+    def edit(self, chat_id: int, message_id: int, text: str, keyboard: list | None = None, html: bool = False) -> None:
         p = {"chat_id": chat_id, "message_id": message_id, "text": text}
+        if html:
+            p["parse_mode"] = "HTML"
         if keyboard:
             p["reply_markup"] = {"inline_keyboard": keyboard}
-        self.call("editMessageText", **p)
+        try:
+            self.call("editMessageText", **p)
+        except RuntimeError as exc:
+            if "not modified" not in str(exc):  # то же самое содержимое: не ошибка
+                raise
 
     def answer(self, callback_id: str, text: str = "") -> None:
         self.call("answerCallbackQuery", callback_query_id=callback_id, text=text)
@@ -83,6 +92,13 @@ def _btn(text: str, data: str) -> dict:
     return {"text": text, "callback_data": data}
 
 
+def esc(text: str) -> str:
+    return _html.escape(text, quote=False)
+
+
+BLOCK_LABELS = {"hook": "Хук", "setup": "Завязка", "turn": "Поворот", "end": "Концовка"}
+
+
 def moods_keyboard(idea_id: int, rec: str | None) -> list:
     return [[_btn(("★ " if k == rec else "") + MOOD_NAMES[k], f"m:{idea_id}:{k}")] for k in spec.MOODS]
 
@@ -94,24 +110,56 @@ def duration_keyboard(idea_id: int, mood: str) -> list:
     ]
 
 
-def reel_keyboard(rid: int, state: dict) -> list:
-    rows = []
-    for b in state["blocks"]:
-        n, total = b["idx"] + 1, len(b["variants"])
-        rows.append([
-            _btn("‹", f"r:{rid}:{b['key']}:p"),
-            _btn(f"{b['title']} {n}/{total}", f"r:{rid}:{b['key']}:t"),
-            _btn("›", f"r:{rid}:{b['key']}:n"),
-            _btn("Ещё", f"r:{rid}:{b['key']}:m"),
-        ])
-    rows.append([_btn("Склеить швы", f"s:{rid}"), _btn("Забрать", f"d:{rid}")])
+def understand_keyboard(idea_id: int, rec: str, seconds: int) -> list:
+    return [
+        [_btn(f"★ {MOOD_NAMES[rec]} · {seconds} с: собрать сразу", f"g:{idea_id}:{rec}:{seconds}")],
+        [_btn("Настроить настроение и длину", f"o:{idea_id}")],
+    ]
+
+
+def reel_keyboard(rid: int, state: dict, app_url: str = "") -> list:
+    sel = state.get("sel", "hook")
+    tabs = [_btn(("✓ " if b["key"] == sel else "") + BLOCK_LABELS[b["key"]], f"r:{rid}:{b['key']}:s") for b in state["blocks"]]
+    rows = [
+        tabs,
+        [_btn("‹", f"r:{rid}:{sel}:p"), _btn("Настроение", f"r:{rid}:{sel}:t"),
+         _btn("Ещё ↻", f"r:{rid}:{sel}:m"), _btn("›", f"r:{rid}:{sel}:n")],
+        [_btn("Склеить", f"s:{rid}"), _btn("Черновик", f"v:{rid}"), _btn("Забрать", f"d:{rid}")],
+    ]
+    if app_url:
+        rows.append([{"text": "Открыть в приложении ↗", "web_app": {"url": f"{app_url}/?reel={rid}"}}])
     return rows
 
 
 def block_mood_keyboard(rid: int, key: str, current: str) -> list:
-    rows = [[_btn(("✓ " if k == current else "") + MOOD_NAMES[k], f"u:{rid}:{key}:{k}")] for k in spec.MOODS]
-    rows.append([_btn("‹ Назад к рилсу", f"b:{rid}")])
-    return rows
+    names = [(k, MOOD_NAMES[k]) for k in spec.MOODS]
+    cells = [_btn(("✓ " if k == current else "") + n, f"u:{rid}:{key}:{k}") for k, n in names]
+    return [
+        [_btn(f"{BLOCK_LABELS[key]}: в каком настроении?", f"r:{rid}:{key}:s")],
+        cells[:2], cells[2:],
+        [_btn("‹ Назад к рилсу", f"b:{rid}")],
+    ]
+
+
+def render_reel(state: dict, seconds: int, wps: float) -> str:
+    """Текст сообщения с рилсом: блоки с таймкодами, выбранный подсвечен цитатой."""
+    sel = state.get("sel", "hook")
+    n = R.words(state)
+    out = [f"<b>Рилс</b> · {seconds} с · {n} слов ≈ {round(n / wps)} с", ""]
+    for b in state["blocks"]:
+        label = f"{b['title'].upper()} · {b['from']}–{b['to']} с"
+        text = esc(R.current(b)) or "—"
+        if b["key"] == sel:
+            out += [f"<b>▸ {label} · {b['idx'] + 1}/{len(b['variants'])}</b>", f"<blockquote>{text}</blockquote>"]
+        else:
+            out += [f"<b>{label}</b>", text, ""]
+    moods = []
+    for b in state["blocks"]:
+        name = MOOD_NAMES.get(b["mood"], b["mood"])
+        if name not in moods:
+            moods.append(name)
+    out.append("<i>" + (moods[0] + " · все блоки" if len(moods) == 1 else ", ".join(moods)) + "</i>")
+    return "\n".join(out).replace("\n\n\n", "\n\n")
 
 
 class Bot:
@@ -168,7 +216,8 @@ class Bot:
             if not text:
                 self.tg.send(chat_id, "Ничего не расслышал. Попробуй ещё раз.")
                 return
-            self.tg.send(chat_id, f"Услышал:\n{text}")
+            # длинный транскрипт сворачиваем в цитату: в чате не стена текста
+            self.tg.send(chat_id, f"<b>Услышал</b>\n<blockquote expandable>{esc(text)}</blockquote>", html=True)
         if not text:
             self.tg.send(chat_id, "Скинь голосовое или напиши текстом.")
             return
@@ -178,22 +227,25 @@ class Bot:
         self.tg.typing(chat_id)
         idea_id = self.store.add_idea(uid, R.reel_title(text), text)
         u = self.writer.understand(uid, text)
-        body = f"Понял так: {u.summary}"
+        body = [f"<b>Понял так</b>\n{esc(u.summary)}"]
         thesis = spec.grab_label(u.analysis, "ТЕЗИС")
         if thesis:
-            body += f"\n\nГлавная мысль: {thesis}"
+            body.append(f"<b>Главная мысль</b>\n{esc(thesis)}")
         pairs = spec.corrections_from(u.analysis)
         if pairs:
-            body += "\n\nПоправил слова: " + "; ".join(f"{a} → {b}" for a, b in pairs)
+            body.append("<b>Поправил слова</b>\n" + "\n".join(f"<s>{esc(a)}</s> → <b>{esc(b)}</b>" for a, b in pairs))
         drop = spec.grab_label(u.analysis, "ВЫБРОСИТЬ")
         if drop:
-            body += f"\n\nВыброшу: {drop}"
-        body += "\n\nВыбери настроение:"
-        rec = spec.MODE_TO_MOOD.get(u.mode)
-        self.tg.send(chat_id, body, moods_keyboard(idea_id, rec))
+            body.append(f"<b>Выброшу</b>\n<i>{esc(drop)}</i>")
+        prefs = self.store.get_prefs(uid)
+        rec = spec.MODE_TO_MOOD.get(u.mode, "friend")
+        if prefs.get("mood") in spec.MOODS:
+            rec = prefs["mood"]
+        seconds = int(prefs.get("seconds", DEFAULT_SECONDS))
+        self.tg.send(chat_id, "\n\n".join(body), understand_keyboard(idea_id, rec, seconds), html=True)
 
     def _drafts(self, uid: int, chat_id: int) -> None:
-        rows = [r for r in self.store.list_reels(uid, "draft", 8)]
+        rows = self.store.list_reels(uid, "draft", 8)
         if not rows:
             self.tg.send(chat_id, "Черновиков пока нет. Скинь голосовое, и рилс появится здесь.")
             return
@@ -212,14 +264,14 @@ class Bot:
         elif kind == "o":
             self.tg.answer(cb["id"])
             if rest[0].startswith("r"):  # открыть черновик
-                self._open(uid, chat_id, int(rest[0][1:]))
+                self._render(uid, chat_id, int(rest[0][1:]), fresh=True)
             else:
-                self.tg.send(chat_id, "Выбери настроение:", moods_keyboard(int(rest[0]), None))
+                self.tg.edit(chat_id, mid, "Выбери настроение:", moods_keyboard(int(rest[0]), None))
         elif kind == "g":  # собрать рилс
             idea_id, mood, seconds = int(rest[0]), rest[1], int(rest[2])
             self.tg.answer(cb["id"], "Собираю…")
             self._build(uid, chat_id, idea_id, mood, seconds)
-        elif kind == "r":  # действие над блоком
+        elif kind == "r":
             self._block_action(uid, chat_id, mid, cb, int(rest[0]), rest[1], rest[2])
         elif kind == "u":  # другое настроение для блока
             rid, key, mood = int(rest[0]), rest[1], rest[2]
@@ -228,15 +280,18 @@ class Bot:
         elif kind == "b":  # назад к рилсу
             self.tg.answer(cb["id"])
             self._render(uid, chat_id, int(rest[0]))
-        elif kind == "s":  # склеить
-            self.tg.answer(cb["id"], "Склеиваю…")
+        elif kind == "s":  # склеить: отдельным сообщением, текст копируется нажатием
             row = self.store.get_reel(uid, int(rest[0]))
-            if row:
-                text = self.writer.stitch(uid, R.chosen(row["state"]), [])
-                self.tg.send(chat_id, text)
+            if not row:
+                self.tg.answer(cb["id"], "Рилс не найден")
+                return
+            self.tg.answer(cb["id"], "Склеиваю…")
+            text = self.writer.stitch(uid, R.chosen(row["state"]), [b["key"] for b in row["state"]["blocks"] if b.get("locked")])
+            self.tg.send(chat_id, f"<b>Склеено</b>, нажми на текст, чтобы скопировать\n<code>{esc(text)}</code>", html=True)
+        elif kind == "v":  # черновик: рилс и так сохранён, кнопка подтверждает
+            self.tg.answer(cb["id"], "Лежит в черновиках: /drafts")
         elif kind == "d":  # забрать
-            self.store.set_reel_status(uid, int(rest[0]), "done")
-            self.tg.answer(cb["id"], "Забрано ✓")
+            self._done(uid, chat_id, mid, cb, int(rest[0]))
         else:
             self.tg.answer(cb["id"])
 
@@ -252,26 +307,33 @@ class Bot:
                                    mood=result["mood"], state=state, idea_id=idea_id)
         self._render(uid, chat_id, rid, fresh=True)
 
-    def _open(self, uid: int, chat_id: int, rid: int) -> None:
-        self._render(uid, chat_id, rid, fresh=True)
-
     def _block_action(self, uid, chat_id, mid, cb, rid, key, act) -> None:
         row = self.store.get_reel(uid, rid)
         if not row:
             self.tg.answer(cb["id"], "Рилс не найден")
             return
-        if act in ("p", "n"):
-            R.cycle(row["state"], key, -1 if act == "p" else 1)
+        st = row["state"]
+        if act == "s":
+            st["sel"] = key
+            self._save(uid, row)
+            self.tg.answer(cb["id"])
+            self._render(uid, chat_id, rid)
+        elif act in ("p", "n"):
+            st["sel"] = key
+            R.cycle(st, key, -1 if act == "p" else 1)
             self._save(uid, row)
             self.tg.answer(cb["id"])
             self._render(uid, chat_id, rid)
         elif act == "m":
             self.tg.answer(cb["id"], "Новые варианты…")
+            st["sel"] = key
+            self._save(uid, row)
             self._more(uid, chat_id, rid, key)
-        elif act == "t":  # меню настроений для блока
+        elif act == "t":  # меню настроений для выбранного блока
             self.tg.answer(cb["id"])
-            b = R.block(row["state"], key)
-            self.tg.edit(chat_id, mid, f"{b['title']}: в каком настроении писать?", block_mood_keyboard(rid, key, b["mood"]))
+            st["sel"] = key
+            self._save(uid, row)
+            self._render(uid, chat_id, rid, view="mood")
 
     def _more(self, uid, chat_id, rid, key, mood=None) -> None:
         row = self.store.get_reel(uid, rid)
@@ -285,34 +347,45 @@ class Bot:
             [v["text"] for v in b["variants"]], None, mood or b["mood"],
         )
         R.add_variants(st, key, variants, mood)
+        st["sel"] = key
         self._save(uid, row)
         self._render(uid, chat_id, rid)
+
+    def _done(self, uid, chat_id, mid, cb, rid) -> None:
+        row = self.store.get_reel(uid, rid)
+        if not row:
+            self.tg.answer(cb["id"], "Рилс не найден")
+            return
+        text = R.assembled(row["state"])
+        self.store.set_reel_status(uid, rid, "done")
+        if text:
+            self.store.add_ref(uid, text, row["mood"])  # утверждённый текст становится эталоном
+        self.tg.answer(cb["id"], "Забрано ✓")
+        self.tg.send(chat_id, f"<b>Готово</b>, нажми на текст, чтобы скопировать\n<code>{esc(text)}</code>", html=True)
 
     def _save(self, uid: int, row: dict) -> None:
         self.store.save_reel(uid, reel_id=row["id"], title=row["title"], raw_text=row["raw_text"], seconds=row["seconds"],
                              mood=row["mood"], state=row["state"], idea_id=row["idea_id"], status=row["status"])
 
-    # --- показ: сообщение с текстом и сообщение с кнопками, оба обновляются на месте ---
-    def _render(self, uid: int, chat_id: int, rid: int, fresh: bool = False) -> None:
+    # --- показ: одно сообщение с рилсом и кнопками, дальше обновляется на месте ---
+    def _render(self, uid: int, chat_id: int, rid: int, fresh: bool = False, view: str = "main") -> None:
         row = self.store.get_reel(uid, rid)
         if not row:
             return
         st = row["state"]
-        text = R.assembled(st) or "—"
-        n = R.words(st)
-        meta = f"Рилс · {row['seconds']} с · {n} слов (≈{round(n / self.s.words_per_second)} с)"
-        moods = {b["mood"] for b in st["blocks"]}
-        meta += "\n" + ", ".join(MOOD_NAMES.get(m, m) for m in sorted(moods))
-        kb = reel_keyboard(rid, st)
-        msgs = st.get("msgs") or {}
-        if not fresh and msgs.get("text") and msgs.get("ctl"):
-            for mid, t, k in ((msgs["text"], text, None), (msgs["ctl"], meta, kb)):
-                try:
-                    self.tg.edit(chat_id, mid, t, k)
-                except Exception:
-                    pass  # «message is not modified» и подобное не страшно
-            return
-        a = self.tg.send(chat_id, text)
-        c = self.tg.send(chat_id, meta, kb)
-        st["msgs"] = {"text": a.get("message_id"), "ctl": c.get("message_id")}
+        text = render_reel(st, row["seconds"], self.s.words_per_second)
+        if view == "mood":
+            sel = st.get("sel", "hook")
+            kb = block_mood_keyboard(rid, sel, R.block(st, sel)["mood"])
+        else:
+            kb = reel_keyboard(rid, st, self.s.public_url)
+        mid = st.get("msg")
+        if not fresh and mid:
+            try:
+                self.tg.edit(chat_id, mid, text, kb, html=True)
+                return
+            except Exception:
+                pass  # сообщение удалено или слишком старое: пришлём новое
+        sent = self.tg.send(chat_id, text, kb, html=True)
+        st["msg"] = sent.get("message_id")
         self._save(uid, {**row, "state": st})
