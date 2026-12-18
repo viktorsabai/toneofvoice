@@ -38,6 +38,20 @@ def blocks_reply():
     return "\n".join(f"{t} {i} (подача {i}): {p}" for t, picks in PICKS.items() for i, p in enumerate(picks, 1))
 
 
+CARD_REPLY = """РЕЖИМ: формат
+ФОРМАТ: decision
+СЛОЙ: ум
+МЫСЛЬ: умные молчат, тупые выкладывают
+ХУК: Умный анализирует и молчит.
+БИТ: тупой выкладывает
+БИТ: я собрал приложение
+БИТ: клиенты приходят сами
+ПРУФ: кейс #3
+ВОЗРАЖЕНИЕ: —
+ПОЧЕМУ: развилка и вывод
+"""
+
+
 def make():
     root = Path(__file__).resolve().parent.parent
     s = Settings(anthropic_model="m", db_path=Path(tempfile.mkdtemp()) / "t.db", spec_dir=root / "spec",
@@ -46,6 +60,8 @@ def make():
     store = Store(s.db_path)
 
     def llm(system, user):
+        if system.startswith("# Продюсер Виктора"):
+            return CARD_REPLY
         if system.startswith("Ты редактор-помощник"):
             return ANALYSIS
         if system == spec.STITCH_SYSTEM:
@@ -85,18 +101,13 @@ def test_voice_to_reel_flow():
     bot.handle(msg(voice={"file_id": "f"}))
     assert tg.sent[0][0].startswith("<b>Услышал</b>") and "<blockquote expandable>" in tg.sent[0][0]
     body, kb = tg.sent[1]
-    assert "<b>Понял так</b>" in body and "<s>ринс</s> → <b>рилс</b>" in body and "<b>Выброшу</b>" in body
-    # одна кнопка «собрать сразу» с рекомендованным настроением и длиной по умолчанию
+    assert "<b>Decision Log · слой: ум · 30 с</b>" in body and "<b>Хук</b>\nУмный анализирует и молчит." in body
+    assert "<b>Кейс:</b> Этот бот" in body
     quick = kb[0][0]
-    assert quick["text"] == "★ Дерзко · 30 с: собрать сразу" and quick["callback_data"].startswith("g:") and quick["callback_data"].endswith(":bold:30")
-    # «настроить» открывает настроения, потом длины (в том числе 60)
-    bot.handle(cb(kb[1][0]["callback_data"]))
-    moods = kb_data(tg.edited[-1][1])
-    assert [m.split(":")[2] for m in moods] == list(spec.MOODS) and tg.edited[-1][1][2][0]["text"] == "Дерзко"
-    bot.handle(cb(moods[1]))
-    lens = kb_data(tg.edited[-1][1])
-    assert "Какая длина" in tg.edited[-1][0] and any(x.endswith(":60") for x in lens)
+    assert quick["text"] == "★ Decision Log · 30 с: писать" and quick["callback_data"].endswith(":auto:30")
+    assert kb[-1][0]["web_app"]["url"] == "https://app.test"
     bot.handle(cb(quick["callback_data"]))
+    assert store.recent_decisions(7)[0]["verdict"] == "ok"
     text, kb = tg.sent[-1]
     assert "<b>Рилс</b> · 30 с" in text and "<b>▸ ХУК · 0–4 с · 1/3</b>" in text and "<blockquote>Тупой просто выкладывает ролик.</blockquote>" in text
     ids = kb_data(kb)
@@ -141,7 +152,7 @@ def test_drafts_command_lists_and_reopens():
     assert "Черновиков пока нет" in tg.sent[-1][0]
     store.set_pref(7, "seconds", "45")
     bot.handle(msg(text=DICT))
-    assert "45 с: собрать сразу" in tg.sent[-1][1][0][0]["text"]  # длина по умолчанию из настроек
+    assert "45 с: писать" in tg.sent[-1][1][0][0]["text"]  # длина по умолчанию из настроек
     bot.handle(cb(tg.sent[-1][1][0][0]["callback_data"]))
     bot.handle(msg(text="/drafts"))
     text, kb = tg.sent[-1]
@@ -149,3 +160,31 @@ def test_drafts_command_lists_and_reopens():
     n = len(tg.sent)
     bot.handle(cb(kb[0][0]["callback_data"]))
     assert len(tg.sent) == n + 1  # рилс показан заново одним сообщением
+
+
+def test_argue_and_fact_flow_in_chat():
+    bot, tg, store = make()
+    bot.handle(msg(text="сайт за пятьсот тысяч"))
+    body, kb = tg.sent[-1]
+    idea = store.list_ideas(7)[0]["id"]
+    # кейс #3 есть среди посева, поэтому факт не просят; поспорим
+    bot.handle(cb(f"pa:{idea}"))
+    assert "Что не так" in tg.sent[-1][0]
+    bot.handle(msg(text="слабый хук"))
+    assert store.recent_decisions(7)[0]["note"] == "слабый хук" and "Decision Log" in tg.sent[-1][0]
+    # следующее сообщение после спора уже новая мысль, а не ответ
+    n = len(store.list_ideas(7))
+    bot.handle(msg(text="совсем другая мысль про кофе"))
+    assert len(store.list_ideas(7)) == n + 1
+
+
+def test_missing_proof_asks_fact_and_accepts_it():
+    bot, tg, store = make()
+    store.set_pref(7, "cases_seeded", "1")  # банк пуст: кейса нет
+    bot.handle(msg(text="сайт за пятьсот тысяч"))
+    body, kb = tg.sent[-1]
+    assert "Не хватает факта" in body and kb[1][0]["text"] == "Сказать факт"
+    idea = store.list_ideas(7)[0]["id"]
+    bot.handle(cb(kb[1][0]["callback_data"]))
+    bot.handle(msg(text="две недели и 500 тысяч"))
+    assert "Факт:" in tg.sent[-1][0] and "две недели" in store.get_idea(7, idea)["raw_text"]

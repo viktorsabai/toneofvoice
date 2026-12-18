@@ -140,6 +140,11 @@ class Store:
         ).rows
         return rows[0] if rows else None
 
+    def append_idea_text(self, user_id: int, idea_id: int, text: str) -> bool:
+        return self.db.execute(
+            "UPDATE ideas SET raw_text = raw_text || ? WHERE user_id=? AND id=?", ("\n" + text.strip(), user_id, idea_id)
+        ).affected > 0
+
     def set_idea_status(self, user_id: int, idea_id: int, status: str) -> bool:
         if status not in IDEA_STATUSES:
             raise ValueError(f"status must be one of {IDEA_STATUSES}")
