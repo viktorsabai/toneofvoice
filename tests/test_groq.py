@@ -28,3 +28,29 @@ def test_groq_error():
         assert "400" in str(e)
     else:
         raise AssertionError
+
+
+def test_groq_daily_limit_falls_back_to_second_model():
+    models = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = request.read().decode()
+        models.append("llama" if "llama" in body else "oss")
+        if "llama" in body:
+            return httpx.Response(200, json={"choices": [{"message": {"content": "ок"}}]})
+        return httpx.Response(429, text='Rate limit ... on requests per day (RPD): Limit 100. Please try again in 14m24s.')
+
+    llm = groq_llm("openai/gpt-oss-120b", "K", client=httpx.Client(transport=httpx.MockTransport(handler)),
+                   sleep=lambda x: None, fallback_model="llama-3.3-70b-versatile")
+    assert llm("s", "u") == "ок" and models == ["oss", "llama"]  # без ожиданий и повторов на дневном лимите
+
+
+def test_groq_daily_limit_message_is_human():
+    llm = groq_llm("m", "K", client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(429, text="requests per day (RPD) ... try again in 14m24s."))), sleep=lambda x: None)
+    try:
+        llm("s", "u")
+    except RuntimeError as e:
+        assert "Дневной лимит" in str(e) and "14m24s" in str(e)
+    else:
+        raise AssertionError
