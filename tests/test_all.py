@@ -309,18 +309,36 @@ ANALYSIS_FULL = (
 )
 
 
+DICT = ("Он канализирует депозиты постоянно. Я выложил ролик и получил клиента. Умный в это время анализирует и молчит. "
+        "Тупой просто выкладывает ролики. Я собрал приложение для текста. Оно режет мою сбивчивую речь на блоки. "
+        "Ну короче. Мне кажется, я просто гений.")
+PICKS = {"ХУК": ("#4", "#2", "#7"), "ЗАВЯЗКА": ("#3 / #1", "#3", "#1 / #2"),
+         "ПОВОРОТ": ("#5 / #6", "#6", "#5"), "КОНЦОВКА": ("#7", "#2", "#4")}
+
+
 def _blocks_reply():
     lines = []
-    for title in ("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА"):
-        for i, tone in enumerate(("вердикт", "признание", "сцена"), 1):
-            lines.append(f"{title} {i} ({tone}): текст {title.lower()} {i}")
+    for title, picks in PICKS.items():
+        for i, (tone, pick) in enumerate(zip(("вердикт", "признание", "сцена"), picks), 1):
+            lines.append(f"{title} {i} ({tone}): {pick}")
     return "\n".join(lines)
 
 
-def test_parse_blocks_and_corrections():
-    parsed = spec.parse_blocks(_blocks_reply())
+def test_extract_parse_resolve_and_guards():
+    sents = spec.split_sentences(DICT)
+    assert len(sents) == 7 and not any(x.startswith("Ну короче") for x in sents)  # филлер выброшен
+    parsed = spec.parse_extract(_blocks_reply(), spec.split_sentences(spec.apply_corrections(DICT, [("канализирует депозиты", "анализирует гипотезы")])))
     assert all(len(parsed[k]) == 3 for k in spec.BLOCK_KEYS)
-    assert parsed["hook"][1] == {"tone": "признание", "text": "текст хук 2"}
+    assert parsed["hook"][1]["tone"] == "признание"
+    # подрезка только из его слов, выдумка отбрасывается в целое предложение
+    assert spec.resolve_item("#2=Я выложил ролик", sents) == ("Я выложил ролик", 2)
+    assert spec.resolve_item("#2=Я выложил гениальный маркетинговый ролик", sents) == (sents[1], 2)
+    # связка: до 8 слов, одна на вариант; повтор предложения и номер вне списка пропускаются
+    assert spec.resolve_item("~и тут я понял", sents) == ("и тут я понял", None)
+    assert spec.resolve_item("~" + "слово " * 9, sents) == (None, None)
+    assert spec.resolve_item("#99", sents) == (None, None)
+    two = spec.parse_extract("ХУК 1 (т): ~раз / #2 / #2 / ~два", sents)["hook"][0]["text"]
+    assert two == "раз " + sents[1]
     pairs = spec.corrections_from(ANALYSIS_FULL)
     assert pairs == [("канализирует депозиты", "анализирует гипотезы"), ("ринс", "рилс")]
     assert spec.apply_corrections("Он канализирует депозиты, ринс", pairs) == "Он анализирует гипотезы, рилс"
@@ -341,14 +359,15 @@ def test_writer_blocks_and_stitch():
         return _blocks_reply()
 
     w = Writer(llm, s, Store(":memory:"))
-    res = w.blocks(1, "Он канализирует депозиты", 30)
+    res = w.blocks(1, DICT, 30)
     assert [b["key"] for b in res["blocks"]] == list(spec.BLOCK_KEYS)
     assert all(len(b["variants"]) == 3 for b in res["blocks"])
     assert res["corrections"][0]["to"] == "анализирует гипотезы"
     assert "анализирует гипотезы" in seen["users"][0] and "канализирует" not in seen["users"][0]
     assert "ХРЕБЕТ СЮЖЕТА" in seen["users"][0]
-    assert "Механика удержания" in seen["system"] and "Хук" not in seen["system"][:0]
-    more = w.more_block(1, "x", 30, "hook", {"turn": "поворот выбран"}, ["старый"], "smooth")
+    assert "Сборка рилса из предложений" in seen["system"]
+    assert res["blocks"][0]["variants"][0]["text"] == "Тупой просто выкладывает ролики."
+    more = w.more_block(1, DICT, 30, "hook", {"turn": "поворот выбран"}, ["старый"], "smooth")
     assert len(more) == 3 and "поворот выбран" in seen["users"][-1] and "слишком гладкими" in seen["users"][-1]
     text = w.stitch(1, {"hook": "хук", "setup": "завязка"}, ["hook"])
     assert text.startswith("Склеено")
@@ -359,11 +378,13 @@ def test_stitch_falls_back_when_model_breaks_text():
     assert w.stitch(1, {"hook": "хук один", "setup": "завязка два"}) == "хук один\nзавязка два"
 
 
-def test_blocks_missing_block_raises():
-    w = Writer(lambda s, u: "ХУК 1 (т): раз" if not s.startswith("Ты редактор-помощник") else ANALYSIS_FULL,
+def test_blocks_fallback_when_model_ignores_format_and_short_dictation():
+    w = Writer(lambda s, u: "какая-то ерунда" if not s.startswith("Ты редактор-помощник") else ANALYSIS_FULL,
                make_settings(), Store(":memory:"))
+    res = w.blocks(1, DICT, 30)
+    assert all(b["variants"] for b in res["blocks"])  # собрано по порядку без модели
     with pytest.raises(RuntimeError):
-        w.blocks(1, "x", 30)
+        w.blocks(1, "Всего одна фраза.", 30)
 
 
 def test_blocks_api():
@@ -377,12 +398,12 @@ def test_blocks_api():
     settings = make_settings()
     store = Store(":memory:")
     client = TestClient(create_app(settings, store, Writer(llm, settings, store), transcriber=lambda s, a, n: "x"))
-    r = client.post("/api/blocks", headers=H(), json={"text": "ринс", "seconds": 30}).json()
+    r = client.post("/api/blocks", headers=H(), json={"text": DICT + " Ринс.", "seconds": 30}).json()
     assert len(r["blocks"]) == 4 and r["corrections"] and r["spine"]
-    assert client.post("/api/blocks", headers=H(), json={"text": "x", "seconds": 99}).status_code == 422
-    m = client.post("/api/blocks/more", headers=H(), json={"text": "x", "seconds": 30, "block": "end", "avoid": ["a"]}).json()
+    assert client.post("/api/blocks", headers=H(), json={"text": DICT, "seconds": 99}).status_code == 422
+    m = client.post("/api/blocks/more", headers=H(), json={"text": DICT, "seconds": 30, "block": "end", "avoid": ["a"]}).json()
     assert len(m["variants"]) == 3
-    assert client.post("/api/blocks/more", headers=H(), json={"text": "x", "seconds": 30, "block": "zzz"}).status_code == 422
+    assert client.post("/api/blocks/more", headers=H(), json={"text": DICT, "seconds": 30, "block": "zzz"}).status_code == 422
     st = client.post("/api/stitch", headers=H(), json={"blocks": {"hook": "хук", "setup": "завязка"}}).json()
     assert st["text"].startswith("хук склеен") and st["words"] == 4
     assert client.post("/api/stitch", headers=H(), json={"blocks": {}}).status_code == 422
@@ -400,11 +421,11 @@ def test_mood_in_prompt_and_api():
     settings = make_settings()
     store = Store(":memory:")
     client = TestClient(create_app(settings, store, Writer(llm, settings, store), transcriber=lambda s, a, n: "x"))
-    r = client.post("/api/blocks", headers=H(), json={"text": "x", "seconds": 30}).json()
+    r = client.post("/api/blocks", headers=H(), json={"text": DICT, "seconds": 30}).json()
     assert r["mood"] == "bold" and "Настроение: Дерзко" in seen[-1]  # рекомендация из разбора
-    r = client.post("/api/blocks", headers=H(), json={"text": "x", "seconds": 30, "mood": "dry"}).json()
+    r = client.post("/api/blocks", headers=H(), json={"text": DICT, "seconds": 30, "mood": "dry"}).json()
     assert r["mood"] == "dry" and all(b["mood"] == "dry" for b in r["blocks"]) and "Настроение: Сухая ирония" in seen[-1]
-    client.post("/api/blocks/more", headers=H(), json={"text": "x", "seconds": 30, "block": "hook", "mood": "friend"})
+    client.post("/api/blocks/more", headers=H(), json={"text": DICT, "seconds": 30, "block": "hook", "mood": "friend"})
     assert "Настроение: По-дружески" in seen[-1]
     assert [m["key"] for m in client.get("/api/moods", headers=H()).json()["moods"]] == list(spec.MOODS)
     client.post("/api/marks", headers=H(), json={"phrase": "чирикаю", "kind": "own"})
@@ -414,23 +435,41 @@ def test_mood_in_prompt_and_api():
 
 
 def test_short_blocks_are_retried_and_flagged():
+    long_dict = " ".join(f"Это моя длинная фраза номер {i} про рилсы и клиентов." for i in range(1, 25))
     calls = []
 
     def llm(system, user):
         if system.startswith("Ты редактор-помощник"):
             return ANALYSIS_FULL
         calls.append(user)
-        long = len(calls) > 1 and "СЛИШКОМ КОРОТКОЙ" in user
-        word = " слово" * (70 if long else 2)
-        return "\n".join(f"{t} {i} (подача): Я{word}." for t in ("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА") for i in (1, 2, 3))
+        retry = "СЛИШКОМ КОРОТКОЙ" in user
+        n = 4 if retry else 1
+        total = sum(1 for ln in user.splitlines() if ln.startswith("#"))
+        lines = []
+        for bi, t in enumerate(("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА")):
+            for v in (1, 2, 3):
+                base = bi * 5 + v
+                lines.append(f"{t} {v} (подача): " + " / ".join(f"#{(base + k) % total + 1}" for k in range(n)))
+        return "\n".join(lines)
 
     w = Writer(llm, make_settings(), Store(":memory:"))
-    res = w.blocks(1, "диктовка", 45)
+    res = w.blocks(1, long_dict, 45)
     assert len(calls) == 2 and "СЛИШКОМ КОРОТКОЙ" in calls[1]
-    assert "минимум" in calls[0] and "от 15 до 18" in calls[0]  # хук 45 с = 121 слово * 0.12
-    assert res["target_words"] > 100 and res["actual_seconds"] > 30
+    assert res["target_words"] > 100 and res["actual_seconds"] > 25
 
-    # модель упорно коротка: берём лучшее и честно помечаем
-    w2 = Writer(lambda s, u: ANALYSIS_FULL if s.startswith("Ты редактор-помощник") else _blocks_reply(), make_settings(), Store(":memory:"))
-    res2 = w2.blocks(1, "диктовка", 60)
-    assert res2["short"] is True and res2["actual_seconds"] < 60
+    # материала в диктовке мало: повторов нет (не из чего добирать), пометка «не добрал» честная
+    calls.clear()
+    w2 = Writer(llm, make_settings(), Store(":memory:"))
+    res2 = w2.blocks(1, DICT, 60)
+    assert len(calls) == 1 and res2["short"] is True and res2["actual_seconds"] < 60
+
+
+def test_arena_runs_models_and_reports_errors(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    settings = make_settings()
+    store = Store(":memory:")
+    client = TestClient(create_app(settings, store, Writer(lambda s, u: ANALYSIS_FULL if s.startswith("Ты редактор-помощник") else _blocks_reply(),
+                                                           settings, store), transcriber=lambda s, a, n: "x"))
+    ids = [m["id"] for m in client.get("/api/arena/models", headers=H()).json()["models"]]
+    assert "anthropic:claude-haiku-5-5" in ids
+    assert client.post("/api/arena", headers=H(), json={"text": DICT, "models": ["anthropic:nope"]}).status_code == 422

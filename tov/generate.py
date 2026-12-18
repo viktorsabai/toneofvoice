@@ -243,7 +243,7 @@ class Writer:
 
     # --- рилс блоками: хук, завязка, поворот, концовка, по три варианта на блок ---
     def _blocks_system(self, user_id: int) -> str:
-        return spec.build_blocks_system(
+        return spec.build_extract_system(
             self.settings.spec_dir,
             own_phrases=self.store.list_marks(user_id, "own"),
             foreign_phrases=self.store.list_marks(user_id, "foreign"),
@@ -259,28 +259,37 @@ class Writer:
         return spec.apply_corrections(raw_thought, pairs), analysis, pairs
 
     def _ask_blocks(
-        self, system: str, user: str, need: list[str], words: dict[str, int] | None = None
+        self, system: str, user: str, need: list[str], sentences: list[str], words: dict[str, int] | None = None
     ) -> dict[str, list[dict]]:
-        """Спрашивает модель и проверяет объём: короткие блоки перезапрашиваются (до трёх попыток всего)."""
+        """Модель выбирает предложения диктовки, код собирает текст и проверяет, что слова только его.
+        Короткий результат перезапрашивается, но только если в диктовке реально хватает материала."""
         best: dict[str, list[dict]] | None = None
         best_gap = None
         prompt = user
+        material = sum(len(x.split()) for x in sentences)
         for attempt in range(3):
-            parsed = spec.parse_blocks(self.llm(system, prompt))
+            parsed = spec.parse_extract(self.llm(system, prompt), sentences)
             for key in need:
                 good = [v for v in parsed[key] if not spec.variant_problems(v["text"])]
                 parsed[key] = good or parsed[key]
-            if not all(parsed[k] for k in need):
+            if not any(parsed[k] for k in need):
                 continue
-            short = spec.short_blocks(parsed, words, need) if words else {}
-            gap = sum(words[k] - n for k, n in short.items()) if words else 0
+            short = {}
+            if words and material >= sum(words[k] for k in need) * 1.1:
+                short = spec.short_blocks(parsed, words, [k for k in need if parsed[k]])
+            gap = sum(words[k] - n for k, n in short.items()) if short else 0
             if best is None or gap < best_gap:
                 best, best_gap = parsed, gap
-            if not short:
+            if not short and all(parsed[k] for k in need):
                 break
-            prompt = user + "\n\n" + spec.shortfall_message(short, words)
-        if best is None:
-            raise RuntimeError("модель не вернула варианты для всех блоков")
+            if short:
+                prompt = user + "\n\n" + spec.shortfall_message(short, words)
+        best = best or {k: [] for k in need}
+        if not all(best.get(k) for k in need):  # модель так и не ответила по формату: собираем сами
+            fb = spec.fallback_blocks(sentences)
+            for k in need:
+                if not best.get(k):
+                    best[k] = fb[k]
         return best
 
     def blocks(self, user_id: int, raw_thought: str, seconds: int, mood: str | None = None) -> dict:
@@ -288,9 +297,12 @@ class Writer:
         wps = self.settings.words_per_second
         if mood not in spec.MOODS:  # не выбрано: берём рекомендацию из разбора
             mood = spec.MODE_TO_MOOD.get(parse_understood(analysis or "").mode, "friend") if analysis else "friend"
-        user = spec.build_blocks_message(cleaned, seconds, wps, analysis, mood=mood)
+        sentences = spec.split_sentences(cleaned)
+        if len(sentences) < 4:
+            raise RuntimeError("в диктовке слишком мало: нужно хотя бы 4 законченные фразы")
+        user = spec.build_extract_message(sentences, seconds, wps, analysis, mood=mood)
         words = spec.block_words(seconds, wps)
-        parsed = self._ask_blocks(self._blocks_system(user_id), user, list(spec.BLOCK_KEYS), words)
+        parsed = self._ask_blocks(self._blocks_system(user_id), user, list(spec.BLOCK_KEYS), sentences, words)
         out, t = [], 0.0
         for key, title, share in spec.BLOCKS:
             start, t = t, t + seconds * share
@@ -324,12 +336,13 @@ class Writer:
                 except Exception:
                     pass
         cleaned, analysis, _ = self._prepare(user_id, raw_thought)
-        user = spec.build_blocks_message(
-            cleaned, seconds, self.settings.words_per_second, analysis,
+        sentences = spec.split_sentences(cleaned)
+        user = spec.build_extract_message(
+            sentences, seconds, self.settings.words_per_second, analysis,
             only=key, chosen=chosen, avoid=avoid, feedback=feedback, mood=mood,
         )
         words = spec.block_words(seconds, self.settings.words_per_second)
-        return self._ask_blocks(self._blocks_system(user_id), user, [key], words)[key][:3]
+        return self._ask_blocks(self._blocks_system(user_id), user, [key], sentences, words)[key][:3]
 
     def stitch(self, user_id: int, chosen: dict[str, str], locked: list[str] | None = None) -> str:
         plain = spec.assemble(chosen)

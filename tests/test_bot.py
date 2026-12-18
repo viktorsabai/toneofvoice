@@ -29,12 +29,13 @@ ANALYSIS = ("ПОНЯЛ: про бота\nРЕЖИМ: в\nПРИЧИНА: спо
             "ПОВОРОТ: п\nЕГО ФРАЗЫ: е\nВЫБРОСИТЬ: лишнее\nИСПРАВЛЕНИЯ: ринс > рилс\nХРЕБЕТ: раз | два | три | четыре")
 
 
+DICT = ("Умный анализирует и молчит. Тупой просто выкладывает ролик. Я собрал приложение для текста. "
+        "Оно режет мою сбивчивую речь. Мне кажется, я просто гений. Клиенты приходят сами.")
+PICKS = {"ХУК": "#2", "ЗАВЯЗКА": "#1", "ПОВОРОТ": "#3 / #4", "КОНЦОВКА": "#5"}
+
+
 def blocks_reply():
-    lines = []
-    for title in ("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА"):
-        for i in (1, 2, 3):
-            lines.append(f"{title} {i} (подача {i}): {title.lower()} вариант {i}")
-    return "\n".join(lines)
+    return "\n".join(f"{t} {i} (подача {i}): {pick}" for t, pick in PICKS.items() for i in (1, 2, 3))
 
 
 def make():
@@ -52,7 +53,7 @@ def make():
         return blocks_reply()
 
     tg = FakeTg()
-    bot = Bot(s, store, Writer(llm, s, store), tg, lambda settings, audio, name: "наговорил мысль")
+    bot = Bot(s, store, Writer(llm, s, store), tg, lambda settings, audio, name: DICT)
     return bot, tg, store
 
 
@@ -93,7 +94,8 @@ def test_voice_to_reel_flow():
     assert [x for x in lens if x.startswith("g:")] and any(x.endswith(":60") for x in lens)
     bot.handle(cb([x for x in lens if x.endswith(":30")][0]))
     text, _ = tg.sent[-2]
-    assert text == "\n".join(f"{t} вариант 1" for t in ("хук", "завязка", "поворот", "концовка"))
+    assert text == "\n".join(["Тупой просто выкладывает ролик.", "Умный анализирует и молчит.",
+                              "Я собрал приложение для текста. Оно режет мою сбивчивую речь.", "Мне кажется, я просто гений."])
     meta, kb = tg.sent[-1]
     assert "30 с" in meta
     ids = kb_data(kb)
@@ -102,7 +104,7 @@ def test_voice_to_reel_flow():
     # листаем хук, текст обновляется на месте
     bot.handle(cb([i for i in ids if i.endswith(":hook:n")][0]))
     assert store.get_reel(7, rid)["state"]["blocks"][0]["idx"] == 1
-    assert any(t.startswith("хук вариант 2") for t, _ in tg.edited)
+    assert any(t.startswith("Тупой") for t, _ in tg.edited)
     # новые варианты и другое настроение для одного блока
     bot.handle(cb(f"r:{rid}:turn:m"))
     assert len(store.get_reel(7, rid)["state"]["blocks"][2]["variants"]) == 6
@@ -112,7 +114,7 @@ def test_voice_to_reel_flow():
     assert store.get_reel(7, rid)["state"]["blocks"][3]["mood"] == "dry"
     # склейка и «забрать»
     bot.handle(cb(f"s:{rid}"))
-    assert tg.sent[-1][0].startswith("хук вариант 2")  # модель выдала слишком короткое, взята простая сборка
+    assert tg.sent[-1][0].startswith("Тупой")  # модель выдала слишком короткое, взята простая сборка
     bot.handle(cb(f"d:{rid}"))
     assert store.get_reel(7, rid)["status"] == "done"
 
@@ -121,7 +123,7 @@ def test_drafts_command_lists_and_reopens():
     bot, tg, store = make()
     bot.handle(msg(text="/drafts"))
     assert "Черновиков пока нет" in tg.sent[-1][0]
-    bot.handle(msg(text="какая-то мысль"))
+    bot.handle(msg(text=DICT))
     bot.handle(cb(kb_data(tg.sent[-1][1])[0]))
     bot.handle(cb([x for x in kb_data(tg.edited[-1][1]) if x.endswith(":45")][0]))
     bot.handle(msg(text="/drafts"))

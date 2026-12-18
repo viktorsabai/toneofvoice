@@ -308,10 +308,180 @@ def short_blocks(parsed: dict[str, list[dict]], words: dict[str, int], need: lis
 
 def shortfall_message(short: dict[str, int], words: dict[str, int]) -> str:
     titles = {k: t for k, t, _ in BLOCKS}
-    parts = ", ".join(f"{titles[k]}: вышло {n}, нужно от {words[k]}" for k, n in short.items())
-    return ("ПРОШЛАЯ ПОПЫТКА БЫЛА СЛИШКОМ КОРОТКОЙ. " + parts + ". Перепиши эти блоки подробнее: каждый вариант "
-            "минимум 2-4 предложения, больше деталей, шагов и примеров из диктовки, его слова дословно. "
-            "Ничего не выдумывай: где не хватает факта, оставь [ФАКТ: что именно]. Верни все блоки заново в том же формате.")
+    parts = ", ".join(f"{titles[k]}: вышло {n} слов, нужно от {words[k]}" for k, n in short.items())
+    return ("ПРОШЛАЯ ПОПЫТКА ВЫШЛА СЛИШКОМ КОРОТКОЙ. " + parts + ". В диктовке хватает материала: возьми в эти блоки больше "
+            "предложений (2-4 на вариант), только из списка. Верни все блоки заново в том же формате.")
+
+
+def fallback_blocks(sentences: list[str]) -> dict[str, list[dict]]:
+    """Без модели: предложения по порядку делятся между блоками по доле слов. Лучше, чем ошибка."""
+    total = sum(len(x.split()) for x in sentences) or 1
+    out: dict[str, list[dict]] = {k: [] for k in BLOCK_KEYS}
+    acc, idx = 0.0, 0
+    for key, _, share in BLOCKS:
+        acc += share * total
+        chunk, used = [], 0
+        while idx < len(sentences) and (used < acc - sum(len(x.split()) for x in sentences[:idx]) or not chunk):
+            chunk.append(sentences[idx]); used += len(sentences[idx].split()); idx += 1
+        if chunk:
+            out[key].append({"tone": "как сказал", "text": " ".join(chunk)})
+    return out
+
+
+_SENT_SPLIT = re.compile(r"(?<=[.!?…])\s+|\n+")
+_FILLER_ONLY = re.compile(r"^(ну|короче|вот|так|эм+|мм+|типа|как бы|значит|да|ладно)[\s,.!?…-]*$", re.IGNORECASE)
+
+
+_LEAD_FILLER = re.compile(r"^(?:(?:ну|короче|вот|значит|слушай|знаешь|так|и|а|блин|типа|эм+|мм+)[\s,]+)+", re.IGNORECASE)
+_CUT_BEFORE = {"а", "но", "и", "потому", "поэтому", "в", "что", "когда", "если", "я"}
+
+
+def _chunk_run(words: list[str], max_words: int) -> list[str]:
+    """Сплошной кусок без точек (так распознавание отдаёт длинную речь) режется по союзам на части 10-24 слова."""
+    parts, cur = [], []
+    for k, w in enumerate(words):
+        low = w.lower().strip(",.")
+        boundary = low in _CUT_BEFORE and len(cur) >= 10 and len(words) - k >= 6
+        if boundary or len(cur) >= 24:
+            parts.append(" ".join(cur))
+            cur = []
+        cur.append(w)
+    if cur:
+        if parts and len(cur) < 6:
+            parts[-1] += " " + " ".join(cur)
+        else:
+            parts.append(" ".join(cur))
+    return parts
+
+
+def split_sentences(text: str, max_words: int = 26) -> list[str]:
+    """Диктовка в предложения для выбора. Обрывки, филлеры и короткие вопросы к себе выбрасываются."""
+    out: list[str] = []
+    for part in _SENT_SPLIT.split(text.strip()):
+        part = _LEAD_FILLER.sub("", part.strip()).strip()
+        if not part or _FILLER_ONLY.match(part):
+            continue
+        n = len(part.split())
+        if n < 4 or (part.endswith(("...", "…")) and n < 7) or (part.endswith("?") and n < 6):
+            continue
+        for piece in (_chunk_run(part.split(), max_words) if n > max_words else [part]):
+            piece = piece.strip(" ,")
+            if piece:
+                out.append(piece[0].upper() + piece[1:])
+    return out
+
+
+def numbered(sentences: list[str]) -> str:
+    return "\n".join(f"#{i} {t}" for i, t in enumerate(sentences, 1))
+
+
+EXTRACT_MOODS = {
+    "friend": "По-дружески: оставляй живые вводные, признания и поворот как он говорил, порядок максимально его.",
+    "dry": "Сухая ирония: выбирай самые сухие и смешные формулировки и аналогии, режь пафос и эмоции.",
+    "bold": "Дерзко: выбирай резкие утверждения, контрасты и признания, режь оговорки и мягкие обороты.",
+    "expert": "Экспертно: выбирай тезисы, факты и выводы, режь эмоции и вводные.",
+}
+_WORD = re.compile(r"[\w-]+", re.UNICODE)
+BRIDGE_MAX = 8
+
+
+def _norm_words(text: str) -> list[str]:
+    return [w.lower().replace("ё", "е") for w in _WORD.findall(text)]
+
+
+def resolve_item(item: str, sentences: list[str]) -> tuple[str | None, int | None]:
+    """Элемент ответа модели в текст. Возвращает (текст, номер предложения или None для связки)."""
+    item = item.strip()
+    if item.startswith("~"):
+        bridge = item[1:].strip()
+        return (bridge, None) if bridge and len(bridge.split()) <= BRIDGE_MAX else (None, None)
+    m = re.match(r"^#?\s*(\d+)\s*(?:=\s*(.+))?$", item, re.DOTALL)
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    if not 1 <= n <= len(sentences):
+        return None, None
+    src = sentences[n - 1]
+    cut = (m.group(2) or "").strip().strip("«»\"")
+    if cut:
+        have = set(_norm_words(src))
+        words = _norm_words(cut)
+        if words and sum(w in have for w in words) / len(words) >= 0.85 and len(words) <= len(_norm_words(src)):
+            return cut, n
+    return src, n
+
+
+def parse_extract(raw: str, sentences: list[str]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {k: [] for k in BLOCK_KEYS}
+    for title, tone, body in _VARIANT_RE.findall(raw):
+        key = _BLOCK_BY_TITLE.get(title.upper())
+        if not key:
+            continue
+        parts, used, bridges = [], set(), 0
+        for item in body.split(" / "):
+            text, n = resolve_item(item, sentences)
+            if text is None or (n is not None and n in used):
+                continue
+            if n is None:
+                bridges += 1
+                if bridges > 1:
+                    continue
+            else:
+                used.add(n)
+            parts.append(text.strip())
+        if parts:
+            out[key].append({"tone": (tone or "").strip(), "text": " ".join(parts)})
+    return out
+
+
+def build_extract_system(spec_dir: Path, own_phrases=None, foreign_phrases=None) -> str:
+    parts = [_read(spec_dir, "voice.md"), _read(spec_dir, "extract.md")]
+    refs = spec_dir / "refs.md"
+    if refs.exists() and refs.read_text(encoding="utf-8").strip():
+        parts.append(refs.read_text(encoding="utf-8").strip())
+    if own_phrases:
+        parts.append("## Фразы, которые Виктор отметил как свои (выбирай предложения с ними охотнее)\n\n"
+                     + "\n".join(f"- {p}" for p in own_phrases))
+    if foreign_phrases:
+        parts.append("## Фразы, которые Виктор отметил как чужие (предложения с ними не выбирай)\n\n"
+                     + "\n".join(f"- {p}" for p in foreign_phrases))
+    return "\n\n".join(parts)
+
+
+def build_extract_message(
+    sentences: list[str], seconds: int, wps: float, analysis: str | None = None, *,
+    only: str | None = None, chosen: dict[str, str] | None = None,
+    avoid: list[str] | None = None, feedback: str | None = None, mood: str | None = None,
+) -> str:
+    words = block_words(seconds, wps)
+    keys = [only] if only else list(BLOCK_KEYS)
+    lines = [f"Длина ролика: {seconds} секунд. Ориентир по словам: "
+             + ", ".join(f"{t} около {words[k]}" for k, t, _ in BLOCKS if k in keys) + "."]
+    if only:
+        title = next(t for k, t, _ in BLOCKS if k == only)
+        lines.append(f"Нужны только варианты блока {title} (три штуки). Остальные блоки уже выбраны, не повторяй их предложения:")
+        for k, t, _ in BLOCKS:
+            if k != only and chosen and chosen.get(k):
+                lines.append(f"{t}: {chosen[k]}")
+    if mood in EXTRACT_MOODS:
+        lines += ["", "Настроение: " + EXTRACT_MOODS[mood]]
+    if analysis:
+        extra = []
+        for label in ("ТЕЗИС", "ПОВОРОТ", "ВЫБРОСИТЬ"):
+            v = grab_label(analysis, label)
+            if v:
+                extra.append(f"{label}: {v}")
+        spine = spine_from(analysis)
+        if spine:
+            extra.append("ХРЕБЕТ СЮЖЕТА: " + " → ".join(spine))
+        if extra:
+            lines += ["", "Разбор диктовки (подсказка, что главное):", *extra]
+    lines += ["", "Предложения диктовки:", numbered(sentences)]
+    if avoid:
+        lines += ["", "Эти варианты уже были. Выбери другие предложения:", *[f"- {a}" for a in avoid[-6:]]]
+    if feedback in FEEDBACK_HINTS:
+        lines += ["", FEEDBACK_HINTS[feedback]]
+    return "\n".join(lines)
 
 
 def build_blocks_system(spec_dir: Path, own_phrases=None, foreign_phrases=None) -> str:

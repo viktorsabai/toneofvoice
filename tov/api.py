@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from . import config, reel, spec
 from .config import Settings
 from .bot import Bot, TgClient, webhook_secret
-from .generate import Writer, make_llm
+from .generate import Writer, anthropic_llm, gemini_llm, groq_llm, make_llm
 from .store import Store
 from .tg_auth import validate_init_data
 from .transcribe import transcribe as stt
@@ -50,6 +50,13 @@ class BlockMoreIn(BaseModel):
     avoid: list[str] = []
     feedback: str | None = None
     mood: str | None = None
+
+
+class ArenaIn(BaseModel):
+    text: str = Field(min_length=1)
+    seconds: int = 30
+    mood: str | None = None
+    models: list[str] = Field(min_length=1, max_length=4)
 
 
 class ReelIn(BaseModel):
@@ -299,6 +306,55 @@ def create_app(
         url = f"https://{host}/api/telegram"
         tg.set_webhook(url, webhook_secret(settings.bot_token))
         return {"ok": True, "webhook": url}
+
+    def arena_models() -> list[dict]:
+        """Модели, для которых в окружении есть ключ. id вида «провайдер:модель»."""
+        out = []
+        if settings.stt_api_key:
+            out.append({"id": f"groq:{settings.groq_model}", "title": "Groq · " + settings.groq_model, "price": "бесплатно"})
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            out += [{"id": "anthropic:claude-haiku-5-5", "title": "Claude Haiku 5.5", "price": "≈0.4 цента за рилс"},
+                    {"id": "anthropic:claude-sonnet-5-5", "title": "Claude Sonnet 5.5", "price": "≈7 центов за рилс"}]
+        if os.environ.get("GEMINI_API_KEY"):
+            out.append({"id": f"gemini:{settings.gemini_model}", "title": "Gemini " + settings.gemini_model, "price": "бесплатно"})
+        return out
+
+    def llm_for(model_id: str):
+        provider, _, name = model_id.partition(":")
+        if provider == "groq":
+            return groq_llm(name, settings.stt_api_key, settings.stt_base_url)
+        if provider == "anthropic":
+            return anthropic_llm(name)
+        if provider == "gemini":
+            return gemini_llm(name)
+        raise HTTPException(422, f"unknown model {model_id}")
+
+    @app.get("/api/arena/models")
+    def arena_list(uid: int = Depends(current_user)):
+        return {"models": arena_models()}
+
+    @app.post("/api/arena")
+    def arena(body: ArenaIn, uid: int = Depends(current_user)):
+        """Одна диктовка через разные модели: сравнить тексты вслепую или рядом."""
+        import time as _t
+
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        allowed = {m["id"] for m in arena_models()}
+        results = []
+        for mid in body.models:
+            if mid not in allowed:
+                raise HTTPException(422, f"model {mid} is not configured")
+            w = Writer(llm_for(mid), settings, store)
+            t0 = _t.time()
+            try:
+                r = w.blocks(uid, body.text, body.seconds, body.mood)
+                text = "\n".join(b["variants"][0]["text"] for b in r["blocks"] if b["variants"])
+                results.append({"model": mid, "text": text, "words": len(text.split()), "seconds": r["actual_seconds"],
+                                "short": r["short"], "mood": r["mood"], "took": round(_t.time() - t0, 1)})
+            except Exception as exc:
+                results.append({"model": mid, "error": str(exc)[:300], "took": round(_t.time() - t0, 1)})
+        return {"results": results}
 
     @app.get("/api/telegram/status")
     def telegram_status(request: Request):
