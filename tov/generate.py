@@ -241,6 +241,84 @@ class Writer:
             best.why = g.why
         return best
 
+    # --- рилс блоками: хук, завязка, поворот, концовка, по три варианта на блок ---
+    def _blocks_system(self, user_id: int) -> str:
+        return spec.build_blocks_system(
+            self.settings.spec_dir,
+            own_phrases=self.store.list_marks(user_id, "own"),
+            foreign_phrases=self.store.list_marks(user_id, "foreign"),
+        )
+
+    def _prepare(self, user_id: int, raw_thought: str) -> tuple[str, str | None, list[tuple[str, str]]]:
+        """Разбор диктовки плюс исправление ошибок распознавания кодом, а не надеждой на модель."""
+        try:
+            analysis = self._analyze(user_id, raw_thought)
+        except Exception:
+            return raw_thought, None, []
+        pairs = spec.corrections_from(analysis)
+        return spec.apply_corrections(raw_thought, pairs), analysis, pairs
+
+    def _ask_blocks(self, system: str, user: str, need: list[str]) -> dict[str, list[dict]]:
+        last: dict[str, list[dict]] = {}
+        for _ in range(2):  # один повтор, если модель пропустила блок
+            parsed = spec.parse_blocks(self.llm(system, user))
+            for key in need:
+                good = [v for v in parsed[key] if not spec.variant_problems(v["text"])]
+                parsed[key] = good or parsed[key]
+            last = parsed
+            if all(parsed[k] for k in need):
+                return parsed
+        missing = [k for k in need if not last.get(k)]
+        raise RuntimeError("модель не вернула варианты для блоков: " + ", ".join(missing))
+
+    def blocks(self, user_id: int, raw_thought: str, seconds: int) -> dict:
+        cleaned, analysis, pairs = self._prepare(user_id, raw_thought)
+        wps = self.settings.words_per_second
+        user = spec.build_blocks_message(cleaned, seconds, wps, analysis)
+        parsed = self._ask_blocks(self._blocks_system(user_id), user, list(spec.BLOCK_KEYS))
+        words = spec.block_words(seconds, wps)
+        out, t = [], 0.0
+        for key, title, share in spec.BLOCKS:
+            start, t = t, t + seconds * share
+            out.append({"key": key, "title": title.capitalize(), "from": round(start), "to": round(t),
+                        "words": words[key], "variants": parsed[key][:3]})
+        return {
+            "blocks": out,
+            "corrections": [{"from": a, "to": b} for a, b in pairs],
+            "thesis": spec.grab_label(analysis or "", "ТЕЗИС"),
+            "spine": spec.spine_from(analysis or ""),
+            "drop": spec.grab_label(analysis or "", "ВЫБРОСИТЬ"),
+        }
+
+    def more_block(
+        self, user_id: int, raw_thought: str, seconds: int, key: str,
+        chosen: dict[str, str] | None = None, avoid: list[str] | None = None, feedback: str | None = None,
+    ) -> list[dict]:
+        if key not in spec.BLOCK_KEYS:
+            raise ValueError(f"block must be one of {spec.BLOCK_KEYS}")
+        if feedback == "foreign":
+            for phrase in (avoid or [])[-1:]:
+                try:
+                    self.store.add_mark(user_id, phrase[:200], "foreign")
+                except Exception:
+                    pass
+        cleaned, analysis, _ = self._prepare(user_id, raw_thought)
+        user = spec.build_blocks_message(
+            cleaned, seconds, self.settings.words_per_second, analysis,
+            only=key, chosen=chosen, avoid=avoid, feedback=feedback,
+        )
+        return self._ask_blocks(self._blocks_system(user_id), user, [key])[key][:3]
+
+    def stitch(self, user_id: int, chosen: dict[str, str], locked: list[str] | None = None) -> str:
+        plain = spec.assemble(chosen)
+        try:
+            text = self.llm(spec.STITCH_SYSTEM, spec.build_stitch_message(chosen, locked)).strip()
+        except Exception:
+            return plain
+        if not text or spec.variant_problems(text) or len(text.split()) < len(plain.split()) * 0.7:
+            return plain  # склейка испортила текст: отдаём как собрано
+        return text
+
     def revise(self, user_id: int, text_row: dict, instruction: str) -> Generated:
         system = self._system(user_id, text_row["mode"])
         user = spec.build_revise_message(text_row["body"], instruction)

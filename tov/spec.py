@@ -215,7 +215,9 @@ ANALYZE_PROMPT = """Ты редактор-помощник Виктора. Он 
 ФАКТЫ: самые сильные факты, числа, сцены и реплики из диктовки через « ; », не больше шести.
 ПОВОРОТ: что он понял или решил, одной фразой из его слов.
 ЕГО ФРАЗЫ: живые обороты дословно через « ; ».
-ВЫБРОСИТЬ: что в диктовке лишнее (отступления, повторы, «бла-бла», слова-паразиты), через « ; »."""
+ВЫБРОСИТЬ: что в диктовке лишнее (отступления, повторы, «бла-бла», слова-паразиты), через « ; ».
+ИСПРАВЛЕНИЯ: слова, которые распознавание речи записало неправильно, в виде «ошибка > как надо» через « | ». Только очевидные по смыслу ошибки («ринс > рилс»). Нет таких: пусть будет «нет».
+ХРЕБЕТ: сюжет в порядке подачи, от четырёх до шести шагов через « | », каждый шаг одной короткой фразой из его слов. Это порядок, в котором зритель узнаёт историю: что случилось, почему задело, что он решил, чем кончилось."""
 
 ANALYSIS_LABELS = ("ТЕЗИС", "ХУКИ", "ФАКТЫ", "ПОВОРОТ", "ЕГО ФРАЗЫ", "ВЫБРОСИТЬ")
 
@@ -239,4 +241,143 @@ def analysis_block(raw: str, version: int = 0) -> str:
     hooks = hooks_from(raw)
     if hooks:
         lines.append(f"ПЕРВАЯ ФРАЗА ЭТОЙ ВЕРСИИ (можно слегка сжать, смысл тот же): {hooks[version % len(hooks)]}")
+    return "\n".join(lines)
+
+
+def corrections_from(raw: str) -> list[tuple[str, str]]:
+    out = []
+    for part in grab_label(raw, "ИСПРАВЛЕНИЯ").split("|"):
+        if ">" in part:
+            a, b = (x.strip(" «»\"") for x in part.split(">", 1))
+            if a and b and a.lower() != b.lower():
+                out.append((a, b))
+    return out
+
+
+def apply_corrections(text: str, pairs: list[tuple[str, str]]) -> str:
+    for a, b in pairs:
+        text = re.sub(re.escape(a), b, text, flags=re.IGNORECASE)
+    return text
+
+
+def spine_from(raw: str) -> list[str]:
+    return [h.strip(" «»\"") for h in grab_label(raw, "ХРЕБЕТ").split("|") if h.strip(" «»\"")]
+
+
+# --- блочный рилс ---
+
+BLOCKS = (
+    ("hook", "ХУК", 0.12),
+    ("setup", "ЗАВЯЗКА", 0.28),
+    ("turn", "ПОВОРОТ", 0.45),
+    ("end", "КОНЦОВКА", 0.15),
+)
+BLOCK_KEYS = tuple(b[0] for b in BLOCKS)
+_BLOCK_BY_TITLE = {title: key for key, title, _ in BLOCKS}
+_VARIANT_RE = re.compile(r"^\W*(ХУК|ЗАВЯЗКА|ПОВОРОТ|КОНЦОВКА)\s*\d?\s*(?:\(([^)]*)\))?\s*:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+
+FEEDBACK_HINTS = {
+    "smooth": "Предыдущие варианты были слишком гладкими. Пиши проще, грубее, как говорят вслух, с живыми оборотами Виктора.",
+    "rough": "Предыдущие варианты были слишком грубыми. Смягчи подачу, оставь сухую иронию без резкости.",
+    "long": "Предыдущие варианты были длинными. Сделай заметно короче и плотнее.",
+    "foreign": "Предыдущие варианты не похожи на Виктора. Бери больше его дословных оборотов из диктовки и меньше своих.",
+}
+
+
+def block_words(seconds: int, wps: float) -> dict[str, int]:
+    total = seconds * wps
+    return {key: max(6, round(total * share)) for key, _, share in BLOCKS}
+
+
+def build_blocks_system(spec_dir: Path, own_phrases=None, foreign_phrases=None) -> str:
+    parts = [_read(spec_dir, "voice.md"), _read(spec_dir, "dopamine.md"), _read(spec_dir, "blocks.md"), _read(spec_dir, "bans.md")]
+    refs = spec_dir / "refs.md"
+    if refs.exists() and refs.read_text(encoding="utf-8").strip():
+        parts.append(refs.read_text(encoding="utf-8").strip())
+    if own_phrases:
+        parts.append("## Фразы, которые Виктор отметил как свои\n\n" + "\n".join(f"- {p}" for p in own_phrases))
+    if foreign_phrases:
+        parts.append("## Фразы, которые Виктор отметил как чужие (не используй их и похожие)\n\n"
+                     + "\n".join(f"- {p}" for p in foreign_phrases))
+    return "\n\n".join(parts)
+
+
+def build_blocks_message(
+    raw: str, seconds: int, wps: float, analysis: str | None = None, *,
+    only: str | None = None, chosen: dict[str, str] | None = None,
+    avoid: list[str] | None = None, feedback: str | None = None,
+) -> str:
+    words = block_words(seconds, wps)
+    keys = [only] if only else list(BLOCK_KEYS)
+    lines = [f"Длина ролика: {seconds} секунд."]
+    lines.append("Объём блоков в словах: " + ", ".join(f"{t} около {words[k]}" for k, t, _ in BLOCKS if k in keys) + ".")
+    if only:
+        title = next(t for k, t, _ in BLOCKS if k == only)
+        lines.append(f"Нужны только варианты блока {title} (три штуки). Остальные блоки уже выбраны, продолжай их, не повторяя:")
+        for k, t, _ in BLOCKS:
+            if k != only and chosen and chosen.get(k):
+                lines.append(f"{t}: {chosen[k]}")
+    lines += ["", "Диктовка Виктора (сырая речь, возможны ошибки распознавания):", raw.strip()]
+    if analysis:
+        spine = spine_from(analysis)
+        extra = []
+        for label in ("ТЕЗИС", "ФАКТЫ", "ПОВОРОТ", "ЕГО ФРАЗЫ", "ВЫБРОСИТЬ"):
+            v = grab_label(analysis, label)
+            if v:
+                extra.append(f"{label}: {v}")
+        if spine:
+            extra.append("ХРЕБЕТ СЮЖЕТА (держи этот порядок): " + " → ".join(spine))
+        if extra:
+            lines += ["", "Разбор диктовки:", *extra]
+    if avoid:
+        lines += ["", "Эти варианты уже были, дай другие по подаче и первым словам:", *[f"- {a}" for a in avoid[-6:]]]
+    if feedback in FEEDBACK_HINTS:
+        lines += ["", FEEDBACK_HINTS[feedback]]
+    return "\n".join(lines)
+
+
+def parse_blocks(raw: str) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {k: [] for k in BLOCK_KEYS}
+    for title, tone, text in _VARIANT_RE.findall(raw):
+        key = _BLOCK_BY_TITLE.get(title.upper())
+        text = text.strip().strip("«»\"").strip()
+        if key and text:
+            out[key].append({"tone": (tone or "").strip(), "text": text})
+    return out
+
+
+def variant_problems(text: str) -> list[str]:
+    problems = []
+    if _WE_RE.search(text):
+        problems.append("мы")
+    if _LABEL_RE.search(text):
+        problems.append("ярлык")
+    if _GREETING_RE.search(text):
+        problems.append("приветствие")
+    if _THAI_RE.search(text):
+        problems.append("тайское письмо")
+    return problems
+
+
+def assemble(chosen: dict[str, str]) -> str:
+    return "\n".join(chosen[k].strip() for k in BLOCK_KEYS if chosen.get(k, "").strip())
+
+
+STITCH_SYSTEM = (
+    "Ты редактор текстов для озвучки рилса от первого лица. Говорит Виктор: сухой юмор, короткие фразы, без пафоса, "
+    "без «мы». Тебе дают блоки одного ролика, выбранные из разных вариантов. Склей их в единый текст: правь только "
+    "швы между блоками (связки, местоимения, повторы слов на стыке, порядок мысли). Смысл и слова блоков сохраняй. "
+    "Новых фактов не добавляй. Блоки, помеченные как зафиксированные, не переписывай, меняй у них только первое "
+    "слово или связку на стыке. Верни только готовый текст, без пояснений."
+)
+
+
+def build_stitch_message(chosen: dict[str, str], locked: list[str] | None = None) -> str:
+    lines = ["Блоки ролика по порядку:"]
+    for key, title, _ in BLOCKS:
+        if chosen.get(key):
+            mark = " (зафиксирован)" if locked and key in locked else ""
+            lines.append(f"{title}{mark}: {chosen[key]}")
+    lines.append("")
+    lines.append("Верни склеенный текст целиком, каждый блок с новой строки.")
     return "\n".join(lines)

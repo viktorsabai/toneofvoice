@@ -36,6 +36,25 @@ class GenerateIn(BaseModel):
     avoid_text_ids: list[int] = []
 
 
+class BlocksIn(BaseModel):
+    text: str = Field(min_length=1)
+    seconds: int = 30
+
+
+class BlockMoreIn(BaseModel):
+    text: str = Field(min_length=1)
+    seconds: int = 30
+    block: str
+    chosen: dict[str, str] = {}
+    avoid: list[str] = []
+    feedback: str | None = None
+
+
+class StitchIn(BaseModel):
+    blocks: dict[str, str]
+    locked: list[str] = []
+
+
 class ReviseIn(BaseModel):
     instruction: str = Field(min_length=1)
 
@@ -121,6 +140,36 @@ def create_app(
             raise HTTPException(502, f"model error: {exc}")
         text_id = store.save_text(uid, body.mode, body.seconds, g.text, g.why, body.idea_id)
         return {"id": text_id, "text": g.text, "why": g.why, "missing_facts": g.missing_facts}
+
+    @app.post("/api/blocks")
+    def blocks(body: BlocksIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        try:
+            return writer.blocks(uid, body.text, body.seconds)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+
+    @app.post("/api/blocks/more")
+    def blocks_more(body: BlockMoreIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        if body.block not in spec.BLOCK_KEYS:
+            raise HTTPException(422, f"block must be one of {list(spec.BLOCK_KEYS)}")
+        try:
+            variants = writer.more_block(uid, body.text, body.seconds, body.block, body.chosen, body.avoid, body.feedback)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+        return {"variants": variants}
+
+    @app.post("/api/stitch")
+    def stitch(body: StitchIn, uid: int = Depends(current_user)):
+        chosen = {k: v for k, v in body.blocks.items() if k in spec.BLOCK_KEYS and v.strip()}
+        if not chosen:
+            raise HTTPException(422, "no blocks")
+        text = writer.stitch(uid, chosen, body.locked)
+        words = len(text.split())
+        return {"text": text, "words": words, "seconds": round(words / settings.words_per_second)}
 
     @app.post("/api/texts/{text_id}/revise")
     def revise(text_id: int, body: ReviseIn, uid: int = Depends(current_user)):

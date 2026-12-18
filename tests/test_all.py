@@ -300,3 +300,89 @@ def test_provocation_mode_and_hook_checks():
     assert any("Первая фраза" in p for p in spec.check_text(long_hook, 30, 2.7))
     sp = Path(__file__).resolve().parent.parent / "spec"
     assert "Механика удержания" in spec.build_system_prompt(sp, "v")
+
+
+ANALYSIS_FULL = (
+    "ПОНЯЛ: п\nРЕЖИМ: г\nПРИЧИНА: р\nТЕЗИС: умному мешает формулировка\nХУКИ: а | б | в\nФАКТЫ: ф\nПОВОРОТ: п\n"
+    "ЕГО ФРАЗЫ: е\nВЫБРОСИТЬ: в\nИСПРАВЛЕНИЯ: канализирует депозиты > анализирует гипотезы | ринс > рилс\n"
+    "ХРЕБЕТ: тупой выложил | умный молчит | я автоматизировал | этот рилс по тексту бота"
+)
+
+
+def _blocks_reply():
+    lines = []
+    for title in ("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА"):
+        for i, tone in enumerate(("вердикт", "признание", "сцена"), 1):
+            lines.append(f"{title} {i} ({tone}): текст {title.lower()} {i}")
+    return "\n".join(lines)
+
+
+def test_parse_blocks_and_corrections():
+    parsed = spec.parse_blocks(_blocks_reply())
+    assert all(len(parsed[k]) == 3 for k in spec.BLOCK_KEYS)
+    assert parsed["hook"][1] == {"tone": "признание", "text": "текст хук 2"}
+    pairs = spec.corrections_from(ANALYSIS_FULL)
+    assert pairs == [("канализирует депозиты", "анализирует гипотезы"), ("ринс", "рилс")]
+    assert spec.apply_corrections("Он канализирует депозиты, ринс", pairs) == "Он анализирует гипотезы, рилс"
+    assert len(spec.spine_from(ANALYSIS_FULL)) == 4
+
+
+def test_writer_blocks_and_stitch():
+    s = make_settings()
+    seen = {}
+
+    def llm(system, user):
+        if system.startswith("Ты редактор-помощник"):
+            return ANALYSIS_FULL
+        if system == spec.STITCH_SYSTEM:
+            return "Склеено. " + user.split("\n")[1]
+        seen.setdefault("users", []).append(user)
+        seen["system"] = system
+        return _blocks_reply()
+
+    w = Writer(llm, s, Store(":memory:"))
+    res = w.blocks(1, "Он канализирует депозиты", 30)
+    assert [b["key"] for b in res["blocks"]] == list(spec.BLOCK_KEYS)
+    assert all(len(b["variants"]) == 3 for b in res["blocks"])
+    assert res["corrections"][0]["to"] == "анализирует гипотезы"
+    assert "анализирует гипотезы" in seen["users"][0] and "канализирует" not in seen["users"][0]
+    assert "ХРЕБЕТ СЮЖЕТА" in seen["users"][0]
+    assert "Механика удержания" in seen["system"] and "Хук" not in seen["system"][:0]
+    more = w.more_block(1, "x", 30, "hook", {"turn": "поворот выбран"}, ["старый"], "smooth")
+    assert len(more) == 3 and "поворот выбран" in seen["users"][-1] and "слишком гладкими" in seen["users"][-1]
+    text = w.stitch(1, {"hook": "хук", "setup": "завязка"}, ["hook"])
+    assert text.startswith("Склеено")
+
+
+def test_stitch_falls_back_when_model_breaks_text():
+    w = Writer(lambda s, u: "Мы всё испортили", make_settings(), Store(":memory:"))
+    assert w.stitch(1, {"hook": "хук один", "setup": "завязка два"}) == "хук один\nзавязка два"
+
+
+def test_blocks_missing_block_raises():
+    w = Writer(lambda s, u: "ХУК 1 (т): раз" if not s.startswith("Ты редактор-помощник") else ANALYSIS_FULL,
+               make_settings(), Store(":memory:"))
+    with pytest.raises(RuntimeError):
+        w.blocks(1, "x", 30)
+
+
+def test_blocks_api():
+    def llm(system, user):
+        if system.startswith("Ты редактор-помощник"):
+            return ANALYSIS_FULL
+        if system == spec.STITCH_SYSTEM:
+            return "хук склеен\nзавязка склеена"
+        return _blocks_reply()
+
+    settings = make_settings()
+    store = Store(":memory:")
+    client = TestClient(create_app(settings, store, Writer(llm, settings, store), transcriber=lambda s, a, n: "x"))
+    r = client.post("/api/blocks", headers=H(), json={"text": "ринс", "seconds": 30}).json()
+    assert len(r["blocks"]) == 4 and r["corrections"] and r["spine"]
+    assert client.post("/api/blocks", headers=H(), json={"text": "x", "seconds": 99}).status_code == 422
+    m = client.post("/api/blocks/more", headers=H(), json={"text": "x", "seconds": 30, "block": "end", "avoid": ["a"]}).json()
+    assert len(m["variants"]) == 3
+    assert client.post("/api/blocks/more", headers=H(), json={"text": "x", "seconds": 30, "block": "zzz"}).status_code == 422
+    st = client.post("/api/stitch", headers=H(), json={"blocks": {"hook": "хук", "setup": "завязка"}}).json()
+    assert st["text"].startswith("хук склеен") and st["words"] == 4
+    assert client.post("/api/stitch", headers=H(), json={"blocks": {}}).status_code == 422
