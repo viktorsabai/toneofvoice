@@ -21,7 +21,7 @@ def test_groq_request_and_parse():
 
 def test_groq_error():
     llm = groq_llm("m", "K", client=httpx.Client(transport=httpx.MockTransport(
-        lambda r: httpx.Response(400, text="bad"))))
+        lambda r: httpx.Response(400, text="bad"))), sleep=lambda x: None)
     try:
         llm("s", "u")
     except RuntimeError as e:

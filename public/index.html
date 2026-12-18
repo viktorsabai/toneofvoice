@@ -10,6 +10,8 @@
   :root {
     --ink:#0a0a0a; --mute:#8a8a8f; --line:#ececf0; --soft:#f6f6f8; --blue:#1f4bff; --red:#ff3b30; --ok:#16a34a;
     --ease:cubic-bezier(.22,.9,.3,1);
+    --top:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));
+    --side:max(22px, calc((100% - 560px) / 2));
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { height:100%; margin:0; background:#fff; color:var(--ink);
@@ -18,13 +20,12 @@
 
   /* каркас */
   #app { position:fixed; inset:0; overflow:hidden; }
-  .top { position:absolute; top:0; left:0; right:0; height:56px; padding:0 20px; display:flex; align-items:center; justify-content:space-between; z-index:10;
-    padding-top:env(safe-area-inset-top); }
+  .top { position:absolute; top:0; left:0; right:0; height:calc(56px + var(--top)); padding:var(--top) var(--side) 0; display:flex; align-items:center; justify-content:space-between; z-index:10; background:#fff; }
   .top button { background:none; border:0; padding:10px 0; font:inherit; color:var(--ink); }
   .dots { display:flex; gap:6px; }
   .dots i { width:6px; height:6px; border-radius:50%; background:var(--line); transition:background .3s var(--ease), transform .3s var(--ease); }
   .dots i.on { background:var(--ink); transform:scale(1.25); }
-  .screen { position:absolute; inset:0; padding:76px 22px calc(150px + env(safe-area-inset-bottom)); overflow-y:auto;
+  .screen { position:absolute; inset:0; padding:calc(76px + var(--top)) var(--side) calc(150px + env(safe-area-inset-bottom)); overflow-y:auto;
     opacity:0; transform:translateX(28px); pointer-events:none; transition:opacity .35s var(--ease), transform .45s var(--ease); }
   .screen.on { opacity:1; transform:none; pointer-events:auto; }
   .screen.past { transform:translateX(-28px); }
@@ -32,7 +33,7 @@
   .sub { color:var(--mute); font-size:15px; margin:0 0 22px; }
 
   /* нижняя панель */
-  .bar { position:absolute; left:0; right:0; bottom:0; padding:14px 22px calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(#fff0,#fff 28%); z-index:9;
+  .bar { position:absolute; left:0; right:0; bottom:0; padding:14px var(--side) calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(#fff0,#fff 28%); z-index:9;
     display:flex; gap:10px; transform:translateY(120%); transition:transform .45s var(--ease); }
   .bar.on { transform:none; }
   .btn { height:54px; border:0; border-radius:16px; padding:0 14px; font:600 16px/1 inherit; font-family:inherit; background:var(--soft); color:var(--ink);
@@ -208,6 +209,10 @@
 <script>
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#ffffff'); tg.setBackgroundColor('#ffffff'); } catch (e) {} }
+if (tg && tg.isFullscreen) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--tg-content-safe-area-inset-top').trim();
+  if (!v || v === '0px') document.documentElement.style.setProperty('--top', '56px');
+}
 const hap = k => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(k || 'light'); } catch (e) {} };
 const $ = id => document.getElementById(id);
 
@@ -338,8 +343,11 @@ $('next1').onclick = async () => {
   try {
     const u = await api('/api/understand', { method: 'POST', json: { text } });
     $('summary').innerHTML = '<span class="mono">Тебя услышали</span>';
-    const p = document.createElement('p'); p.textContent = u.summary; $('summary').append(p);
-    if (u.reason) { const r = document.createElement('p'); r.style.cssText = 'color:var(--mute);font-size:15px'; r.textContent = u.reason; $('summary').append(r); }
+    const add = (label, text, dim) => { if (!text) return; const l = document.createElement('div'); l.className = 'mono'; l.style.marginTop = '14px'; l.textContent = label;
+      const p = document.createElement('p'); p.textContent = text; if (dim) p.style.cssText = 'color:var(--mute);font-size:15px'; $('summary').append(l, p); };
+    if (!u.summary && !u.thesis) { const p = document.createElement('p'); p.textContent = 'Не смог разобрать мысль. Выбери режим сам.'; $('summary').append(p); }
+    else { const p = document.createElement('p'); p.textContent = u.summary || u.thesis; $('summary').append(p);
+      if (u.summary) add('Главная мысль', u.thesis); add('Выброшу', u.drop, true); add('Почему этот режим', u.reason, true); }
     if (['a', 'b', 'g'].includes(u.mode)) { S.rec = u.mode; S.mode = u.mode; }
     renderChoices();
   } catch (e) { $('summary').textContent = 'Не удалось свериться. Выбери режим сам.'; toast(e.message, true); }

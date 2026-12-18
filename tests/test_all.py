@@ -244,9 +244,46 @@ def test_writer_repairs_violations(tmp_path):
     def llm(system, user):
         calls.append(user)
         if "Что исправить" in user:
-            return "Я сделал " + "слово " * 78 + "\nПОЧЕМУ ТАК: хук"
-        return "Мы сделали " + "слово " * 78 + "\nПОЧЕМУ ТАК: хук"
+            return "Я сделал " + "слово " * 70 + "и тут я понял\nПОЧЕМУ ТАК: хук"
+        if system.startswith("Ты редактор-помощник"):
+            return "ПОНЯЛ: про мысль\nРЕЖИМ: г\nТЕЗИС: главное\nХУКИ: первый | второй | третий"
+        return "Мы сделали " + "слово " * 70 + "и тут я понял\nПОЧЕМУ ТАК: хук"
 
     w = Writer(llm, s, Store(s.db_path))
     g = w.generate(1, "мысль", "g", 30)
-    assert g.text.startswith("Я сделал") and len(calls) == 2
+    assert g.text.startswith("Я сделал") and len(calls) == 3  # разбор, текст, починка
+
+
+def test_analysis_cached_and_hooks_rotate(tmp_path):
+    from tov.config import Settings
+    from tov.generate import Writer
+    from tov.store import Store
+    s = Settings(anthropic_model="m", db_path=tmp_path / "t.db", spec_dir=Path(__file__).resolve().parent.parent / "spec",
+                 words_per_second=2.7, bot_token="", allowed_user_ids=frozenset(), dev_user_id=None,
+                 stt_base_url="", stt_api_key="", stt_model="")
+    seen = {"analyze": 0, "users": []}
+
+    def llm(system, user):
+        if system.startswith("Ты редактор-помощник"):
+            seen["analyze"] += 1
+            return "ПОНЯЛ: п\nРЕЖИМ: г\nПРИЧИНА: р\nТЕЗИС: т\nХУКИ: один | два | три\nФАКТЫ: ф\nПОВОРОТ: п\nЕГО ФРАЗЫ: е\nВЫБРОСИТЬ: в"
+        seen["users"].append(user)
+        return "Я сделал " + "слово " * 70 + "и тут я понял"
+
+    w = Writer(llm, s, Store(s.db_path))
+    u = w.understand(1, "сырая мысль")
+    assert u.mode == "g" and u.summary == "п"
+    w.generate(1, "сырая мысль", "g", 30)
+    w.generate(1, "сырая мысль", "g", 30, ["прошлая"])
+    assert seen["analyze"] == 1                       # разбор один раз, дальше из кэша
+    assert "ПЕРВАЯ ФРАЗА ЭТОЙ ВЕРСИИ (можно слегка сжать, смысл тот же): один" in seen["users"][0]
+    assert "ПЕРВАЯ ФРАЗА ЭТОЙ ВЕРСИИ (можно слегка сжать, смысл тот же): два" in seen["users"][1]
+
+
+def test_mode_checks():
+    from tov import spec
+    body = "Я " + "слово " * 78
+    assert any("аналогии" in p for p in spec.check_text(body, 30, 2.7, "b"))
+    assert any("поворота" in p for p in spec.check_text(body, 30, 2.7, "g"))
+    assert not spec.check_text(body + " это как", 30, 2.7, "b")
+    assert spec.check_text(body, 30, 2.7, "a") == []

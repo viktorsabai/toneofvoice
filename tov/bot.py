@@ -152,8 +152,14 @@ class Bot:
         self.tg.typing(chat_id)
         title = " ".join(text.split()[:7])
         idea_id = self.store.add_idea(uid, title, text)
-        u = self.writer.understand(text)
+        u = self.writer.understand(uid, text)
         body = f"Понял так: {u.summary}"
+        thesis = spec.grab_label(u.analysis, "ТЕЗИС")
+        if thesis:
+            body += f"\n\nГлавная мысль: {thesis}"
+        drop = spec.grab_label(u.analysis, "ВЫБРОСИТЬ")
+        if drop:
+            body += f"\n\nВыброшу: {drop}"
         if u.reason:
             body += f"\n\n{u.reason}"
         body += "\n\nВыбери режим:"

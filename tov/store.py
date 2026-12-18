@@ -38,6 +38,13 @@ SCHEMA = [
         created_at REAL NOT NULL,
         UNIQUE (user_id, phrase)
     )""",
+    """CREATE TABLE IF NOT EXISTS analyses (
+        user_id INTEGER NOT NULL,
+        hash TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        PRIMARY KEY (user_id, hash)
+    )""",
     """CREATE TABLE IF NOT EXISTS pending (
         user_id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -163,3 +170,15 @@ class Store:
             return None
         self.db.execute("DELETE FROM pending WHERE user_id=?", (user_id,))
         return rows[0]
+
+    # Разбор диктовки кэшируется: «Новая версия» не платит за него второй раз.
+    def get_analysis(self, user_id: int, key: str) -> str | None:
+        rows = self.db.execute("SELECT body FROM analyses WHERE user_id=? AND hash=?", (user_id, key)).rows
+        return rows[0]["body"] if rows else None
+
+    def save_analysis(self, user_id: int, key: str, body: str) -> None:
+        self.db.execute(
+            "INSERT INTO analyses (user_id, hash, body, created_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(user_id, hash) DO UPDATE SET body=excluded.body",
+            (user_id, key, body, time.time()),
+        )

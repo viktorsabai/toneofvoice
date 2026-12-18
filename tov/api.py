@@ -93,8 +93,16 @@ def create_app(
 
     @app.post("/api/understand")
     def understand(body: UnderstandIn, uid: int = Depends(current_user)):
-        u = writer.understand(body.text)
-        return {"summary": u.summary, "mode": u.mode, "reason": u.reason}
+        try:
+            u = writer.understand(uid, body.text)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+        return {
+            "summary": u.summary, "mode": u.mode, "reason": u.reason,
+            "thesis": spec.grab_label(u.analysis, "ТЕЗИС"),
+            "hooks": spec.hooks_from(u.analysis),
+            "drop": spec.grab_label(u.analysis, "ВЫБРОСИТЬ"),
+        }
 
     @app.post("/api/generate")
     def generate(body: GenerateIn, uid: int = Depends(current_user)):
@@ -107,7 +115,10 @@ def create_app(
             row = store.get_text(uid, tid)
             if row:
                 avoid.append(row["body"])
-        g = writer.generate(uid, body.text, body.mode, body.seconds, avoid or None)
+        try:
+            g = writer.generate(uid, body.text, body.mode, body.seconds, avoid or None)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
         text_id = store.save_text(uid, body.mode, body.seconds, g.text, g.why, body.idea_id)
         return {"id": text_id, "text": g.text, "why": g.why, "missing_facts": g.missing_facts}
 
@@ -116,7 +127,10 @@ def create_app(
         row = store.get_text(uid, text_id)
         if not row:
             raise HTTPException(404, "text not found")
-        g = writer.revise(uid, row, body.instruction)
+        try:
+            g = writer.revise(uid, row, body.instruction)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
         new_id = store.save_text(uid, row["mode"], row["seconds"], g.text, g.why, row["idea_id"])
         return {"id": new_id, "text": g.text, "why": g.why, "missing_facts": g.missing_facts}
 

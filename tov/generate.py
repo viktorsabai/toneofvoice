@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -28,6 +29,7 @@ class Understood:
     summary: str
     mode: str
     reason: str
+    analysis: str = ""
 
 
 def anthropic_llm(model: str, max_tokens: int = 2000) -> LLM:
@@ -48,8 +50,29 @@ def anthropic_llm(model: str, max_tokens: int = 2000) -> LLM:
     return call
 
 
+def _post_retry(http, url, *, sleep=time.sleep, tries: int = 3, **kw):
+    """POST с повтором при лимите запросов (429): ждём столько, сколько просит сервис (до 20 секунд)."""
+    for attempt in range(tries):
+        resp = http.post(url, **kw)
+        if resp.status_code != 429 or attempt == tries - 1:
+            return resp
+        wait = 8.0
+        ra = resp.headers.get("retry-after")
+        if ra:
+            try:
+                wait = float(ra)
+            except ValueError:
+                pass
+        else:
+            m = re.search(r"try again in ([\d.]+)\s*(ms|s)", resp.text)
+            if m:
+                wait = float(m.group(1)) / (1000 if m.group(2) == "ms" else 1)
+        sleep(min(max(wait, 1.0) + 0.5, 20.0))
+    return resp
+
+
 def gemini_llm(model: str, api_key: str | None = None, max_tokens: int = 2000,
-               client=None) -> LLM:
+               client=None, sleep=time.sleep) -> LLM:
     """Вызов Gemini через REST. Ключ берётся из GEMINI_API_KEY (бесплатный ключ из Google AI Studio)."""
     import os
 
@@ -60,8 +83,8 @@ def gemini_llm(model: str, api_key: str | None = None, max_tokens: int = 2000,
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
     def call(system: str, user: str) -> str:
-        resp = http.post(
-            url,
+        resp = _post_retry(
+            http, url, sleep=sleep,
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},
             json={
                 "systemInstruction": {"parts": [{"text": system}]},
@@ -82,7 +105,7 @@ def gemini_llm(model: str, api_key: str | None = None, max_tokens: int = 2000,
 
 
 def groq_llm(model: str, api_key: str, base_url: str = "https://api.groq.com/openai/v1",
-             max_tokens: int = 2000, client=None) -> LLM:
+             max_tokens: int = 2000, client=None, sleep=time.sleep) -> LLM:
     """Текст через Groq (OpenAI-совместимый chat/completions). Тот же ключ, что и для распознавания речи."""
     import httpx
 
@@ -90,8 +113,8 @@ def groq_llm(model: str, api_key: str, base_url: str = "https://api.groq.com/ope
     url = base_url.rstrip("/") + "/chat/completions"
 
     def call(system: str, user: str) -> str:
-        resp = http.post(
-            url,
+        resp = _post_retry(
+            http, url, sleep=sleep,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
             json={
                 "model": model,
@@ -156,8 +179,29 @@ class Writer:
             foreign_phrases=self.store.list_marks(user_id, "foreign"),
         )
 
-    def understand(self, raw_thought: str) -> Understood:
-        return parse_understood(self.llm(spec.UNDERSTAND_PROMPT, raw_thought.strip()))
+    # --- разбор диктовки: тезис, хуки, факты, поворот, что выбросить ---
+    @staticmethod
+    def _key(raw: str) -> str:
+        import hashlib
+
+        return hashlib.sha1(raw.strip().encode()).hexdigest()
+
+    def _analyze(self, user_id: int, raw_thought: str) -> str:
+        key = self._key(raw_thought)
+        cached = self.store.get_analysis(user_id, key)
+        if cached:
+            return cached
+        out = self.llm(spec.ANALYZE_PROMPT, raw_thought.strip())
+        self.store.save_analysis(user_id, key, out)
+        return out
+
+    def understand(self, user_id: int, raw_thought: str) -> Understood:
+        raw = self._analyze(user_id, raw_thought)
+        u = parse_understood(raw)
+        if not u.summary:
+            u.summary = spec.grab_label(raw, "ТЕЗИС")
+        u.analysis = raw
+        return u
 
     def generate(
         self,
@@ -168,21 +212,29 @@ class Writer:
         avoid_texts: list[str] | None = None,
     ) -> Generated:
         system = self._system(user_id, mode)
+        try:
+            analysis = self._analyze(user_id, raw_thought)
+        except Exception:
+            analysis = None  # без разбора тоже пишем, но хуже
         user = spec.build_user_message(
-            raw_thought, seconds, self.settings.words_per_second, avoid_texts
+            raw_thought, seconds, self.settings.words_per_second, avoid_texts, analysis
         )
         g = parse_output(self.llm(system, user))
-        return self._repair(system, g, seconds)
+        return self._repair(g, seconds, mode)
 
-    def _repair(self, system: str, g: Generated, seconds: int, attempts: int = 2) -> Generated:
-        """Код проверяет жёсткие правила и просит модель починить нарушения (до двух раз)."""
+    def _repair(self, g: Generated, seconds: int, mode: str, attempts: int = 2) -> Generated:
+        """Код проверяет жёсткие правила и просит модель починить нарушения (до двух раз).
+        Короткий системный промпт: так расходуется меньше токенов в минуту."""
         wps = self.settings.words_per_second
-        best, best_problems = g, spec.check_text(g.text, seconds, wps)
+        best, best_problems = g, spec.check_text(g.text, seconds, wps, mode)
         for _ in range(attempts):
             if not best_problems:
                 break
-            fixed = parse_output(self.llm(system, spec.build_repair_message(best.text, best_problems)))
-            problems = spec.check_text(fixed.text, seconds, wps)
+            try:
+                fixed = parse_output(self.llm(spec.REPAIR_SYSTEM, spec.build_repair_message(best.text, best_problems)))
+            except Exception:
+                break  # не получилось починить: отдаём то, что есть, а не падаем
+            problems = spec.check_text(fixed.text, seconds, wps, mode)
             if len(problems) <= len(best_problems):
                 best, best_problems = fixed, problems
         if not best.why:
