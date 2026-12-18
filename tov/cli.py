@@ -9,7 +9,7 @@ import argparse
 import sys
 
 from . import config, spec
-from .generate import Writer, anthropic_llm
+from .generate import Writer, make_llm
 from .store import Store
 
 USER_ID = 0  # локальный пользователь CLI
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         print("=== SYSTEM ===\n" + system + "\n\n=== USER ===\n" + user)
         return 0
 
-    writer = Writer(anthropic_llm(settings.anthropic_model), settings, store)
+    writer = Writer(make_llm(settings), settings, store)
     result = writer.generate(USER_ID, thought, args.mode, args.seconds, avoid or None)
     print(result.text)
     if result.missing_facts:

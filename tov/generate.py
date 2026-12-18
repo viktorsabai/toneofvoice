@@ -48,6 +48,45 @@ def anthropic_llm(model: str, max_tokens: int = 2000) -> LLM:
     return call
 
 
+def gemini_llm(model: str, api_key: str | None = None, max_tokens: int = 2000,
+               client=None) -> LLM:
+    """Вызов Gemini через REST. Ключ берётся из GEMINI_API_KEY (бесплатный ключ из Google AI Studio)."""
+    import os
+
+    import httpx
+
+    key = api_key or os.environ.get("GEMINI_API_KEY", "")
+    http = client or httpx.Client(timeout=120)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+    def call(system: str, user: str) -> str:
+        resp = http.post(
+            url,
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json={
+                "systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": user}]}],
+                "generationConfig": {"maxOutputTokens": max_tokens},
+            },
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Gemini {resp.status_code}: {resp.text[:300]}")
+        data = resp.json()
+        try:
+            parts = data["candidates"][0]["content"]["parts"]
+        except (KeyError, IndexError):
+            raise RuntimeError(f"Gemini вернул пустой ответ: {str(data)[:300]}")
+        return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+
+    return call
+
+
+def make_llm(settings: Settings) -> LLM:
+    if settings.llm_provider == "gemini":
+        return gemini_llm(settings.gemini_model)
+    return anthropic_llm(settings.anthropic_model)
+
+
 def parse_output(raw: str) -> Generated:
     raw = raw.strip()
     why = ""

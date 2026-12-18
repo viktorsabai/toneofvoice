@@ -29,7 +29,8 @@
 
 ```bash
 pip install -r requirements.txt
-export ANTHROPIC_API_KEY=...        # ключ API, оплата по использованию
+export GEMINI_API_KEY=...           # бесплатно, aistudio.google.com
+# или платно: export ANTHROPIC_API_KEY=...
 
 python -m tov.cli "наговоренная мысль" --mode g --seconds 30
 python -m tov.cli --file мысль.txt --mode b --seconds 45
@@ -46,7 +47,7 @@ Vercel находит `index.py` в корне и запускает его ка
 
 1. Импортируй репозиторий в Vercel.
 2. В Settings → Environment Variables добавь переменные из `.env.example`:
-   `ANTHROPIC_API_KEY`, `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_IDS`, `STT_API_KEY`,
+   `GEMINI_API_KEY` (или платный `ANTHROPIC_API_KEY`), `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_IDS`, `STT_API_KEY`,
    `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`.
 3. База: на Vercel файловая система не сохраняется, поэтому нужен Turso. Таблицы создаются сами при первом запросе.
    Адрес: `turso db show <имя> --url`, токен: `turso db tokens create <имя>`.

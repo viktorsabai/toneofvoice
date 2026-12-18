@@ -31,6 +31,17 @@ class Settings:
     stt_model: str
     turso_url: str = ""
     turso_token: str = ""
+    llm_provider: str = "anthropic"
+    gemini_model: str = "gemini-3.6-flash"
+
+
+def _provider() -> str:
+    forced = os.environ.get("LLM_PROVIDER", "").strip().lower()
+    if forced in ("anthropic", "gemini"):
+        return forced
+    if os.environ.get("GEMINI_API_KEY") and not os.environ.get("ANTHROPIC_API_KEY"):
+        return "gemini"
+    return "anthropic"
 
 
 def load() -> Settings:
@@ -48,4 +59,6 @@ def load() -> Settings:
         stt_model=os.environ.get("STT_MODEL", "whisper-1"),
         turso_url=os.environ.get("TURSO_DATABASE_URL", "").strip(),
         turso_token=os.environ.get("TURSO_AUTH_TOKEN", "").strip(),
+        llm_provider=_provider(),
+        gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"),
     )

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import config, spec
 from .config import Settings
-from .generate import Writer, anthropic_llm
+from .generate import Writer, make_llm
 from .store import Store
 from .tg_auth import validate_init_data
 from .transcribe import transcribe as stt
@@ -154,7 +154,7 @@ def create_app(
 def create_default_app() -> FastAPI:
     settings = config.load()
     store = Store.open(settings)
-    writer = Writer(anthropic_llm(settings.anthropic_model), settings, store)
+    writer = Writer(make_llm(settings), settings, store)
     # На Vercel папку public/ отдаёт CDN, поэтому монтируем её только локально.
     public = None if os.environ.get("VERCEL") else config.ROOT / "public"
     return create_app(settings, store, writer, webapp_dir=public)
