@@ -628,16 +628,34 @@ async function more(i, feedback, mood) {
 }
 function showBlocks() { S.view = 'blocks'; $('blocks').style.display = ''; $('textView').style.display = 'none'; $('reelTitle').textContent = 'Рилс по блокам';
   $('stitch').innerHTML = ic('merge'); renderBlocks(); }
+
+/* пока модель думает: короткие язвительные реплики вместо немого «Собираю…» */
+const ROAST = [
+  'Читаю, что ты наговорил. Местами смело.',
+  'Вычёркиваю «ну», «короче» и «как бы». Это долго.',
+  'Ищу в твоей мысли хоть одну мысль.',
+  'Подбираю хук, чтобы никто не промотал.',
+  'Сверяю с кейсами. Придумывать за тебя не буду.',
+  'Режу воду. Её много, но я справлюсь.',
+  'Проверяю длину по секундам. Опять слишком жирно.',
+  'Почти. Не отвлекайся, это не про тебя.',
+];
+function roast() {
+  const el = $('reelMeta'); let i = Math.floor(Math.random() * ROAST.length), on = true;
+  const say = () => { if (!on) return; el.textContent = ROAST[i++ % ROAST.length]; };
+  say(); const t = setInterval(say, 2600);
+  return () => { on = false; clearInterval(t); el.textContent = ''; };
+}
 async function runBlocks() {
-  hap('medium'); go(3); S.view = 'blocks'; S.stitched = null; S.reelId = null;
-  $('blocks').innerHTML = ''; $('textView').style.display = 'none'; $('loading').style.display = 'grid'; $('reelMeta').textContent = '';
-  $('reelTitle').textContent = 'Собираю…';
+  hap('medium'); go(3); S.view = 'blocks'; S.stitched = null; S.reelId = null; S.blocks = [];
+  $('blocks').innerHTML = ''; $('textView').style.display = 'none'; $('draftRow').style.display = 'none'; $('loading').style.display = 'grid'; $('reelMeta').textContent = '';
+  $('reelTitle').textContent = 'Собираю…'; $('bar3').classList.remove('on'); const stopRoast = roast();
   try {
     const r = await api('/api/blocks', { method: 'POST', json: { text: $('thought').value.trim(), seconds: S.seconds, mood: S.prefMood !== 'auto' ? S.prefMood : null } });
     S.blocks = r.blocks.map(b => ({ ...b, idx: 0, locked: false })); S.corrections = r.corrections || [];
-    $('loading').style.display = 'none'; showBlocks(); hap('medium');
+    stopRoast(); $('loading').style.display = 'none'; $('bar3').classList.add('on'); showBlocks(); hap('medium');
     if (r.short) toast('Материала хватает на ~' + r.actual_seconds + ' с из ' + S.seconds + '. Добавь кейс или факт, либо выбери короче.');
-  } catch (e) { $('loading').style.display = 'none'; $('reelTitle').textContent = 'Не вышло'; toast(e.message, true); }
+  } catch (e) { stopRoast(); $('loading').style.display = 'none'; $('reelTitle').textContent = 'Не вышло'; $('reelMeta').textContent = ''; toast(e.message, true); }
 }
 
 /* шторка выбора варианта */
@@ -843,6 +861,7 @@ async function miniMic(btn, onText) {
 }
 
 /* ---------- продюсер: решение, спор, сценарий ---------- */
+const DECIDING = ['Слушаю, что ты там наговорил…', 'Ищу, где тут мысль…', 'Проверяю, не поза ли это…', 'Прикидываю формат, не обижайся…'];
 S.dictation = ''; S.card = null; S.extra = ''; S.skipFact = false; S.thread = []; S.cardSec = 30; S.deciding = false;
 const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 async function startProducer(text, keep) {
@@ -858,8 +877,7 @@ async function startProducer(text, keep) {
 function renderDecision() {
   const c = S.card, body = $('dBody'), tag = $('dTag'); body.innerHTML = ''; tag.innerHTML = '';
   $('bar2').classList.toggle('on', !!c && !S.deciding && S.step === 2);
-  if (!c || S.deciding && !c) { tag.textContent = 'Думаю'; const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i><i></i>'; body.append(k); renderThread(); return; }
-  if (S.deciding) { tag.textContent = 'Думаю'; const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i>'; body.append(k); renderThread(); return; }
+  if (!c || S.deciding) { tag.textContent = DECIDING[Math.floor(Math.random() * DECIDING.length)]; const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i><i></i>'; body.append(k); renderThread(); return; }
   tag.append(E('span', 'chip', c.format_title));
   if (c.layer) tag.append(E('span', 'chip', 'слой: ' + c.layer));
   if (c.mode === 'разговор') {

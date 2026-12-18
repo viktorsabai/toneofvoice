@@ -56,6 +56,8 @@ def _post_retry(http, url, *, sleep=time.sleep, tries: int = 3, **kw):
         resp = http.post(url, **kw)
         if resp.status_code != 429 or attempt == tries - 1:
             return resp
+        if re.search(r"per day|\(RPD\)|\(TPD\)", resp.text):
+            return resp  # дневной лимит: ждать бесполезно, вызывающий решит, что делать
         wait = 8.0
         ra = resp.headers.get("retry-after")
         if ra:
@@ -105,27 +107,39 @@ def gemini_llm(model: str, api_key: str | None = None, max_tokens: int = 2000,
 
 
 def groq_llm(model: str, api_key: str, base_url: str = "https://api.groq.com/openai/v1",
-             max_tokens: int = 2000, client=None, sleep=time.sleep) -> LLM:
+             max_tokens: int = 2000, client=None, sleep=time.sleep, fallback_model: str | list[str] | None = None) -> LLM:
     """Текст через Groq (OpenAI-совместимый chat/completions). Тот же ключ, что и для распознавания речи."""
     import httpx
 
     http = client or httpx.Client(timeout=120)
     url = base_url.rstrip("/") + "/chat/completions"
 
+    def post(name: str, system: str, user: str):
+        body = {"model": name, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                "max_completion_tokens": max_tokens}
+        if "gpt-oss" in name:
+            body["reasoning_effort"] = "low"
+        return _post_retry(http, url, sleep=sleep, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, json=body)
+
+    chain = [fallback_model] if isinstance(fallback_model, str) else list(fallback_model or [])
+    chain = [m for m in chain if m and m != model]
+    dead: dict[str, float] = {}  # модели с исчерпанным дневным лимитом: на час не трогаем, чтобы не жечь запросы впустую
+
     def call(system: str, user: str) -> str:
-        resp = _post_retry(
-            http, url, sleep=sleep,
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                "max_completion_tokens": max_tokens,
-                "reasoning_effort": "low",
-            },
-        )
+        now = time.time()
+        order = [m for m in [model, *chain] if dead.get(m, 0) < now] or [model, *chain]
+        resp = None
+        for name in order:
+            resp = post(name, system, user)
+            if resp.status_code == 429 and re.search(r"per day|\(RPD\)|\(TPD\)", resp.text):
+                dead[name] = now + 3600
+                continue
+            if resp.status_code == 429:
+                continue
+            break
+        if resp.status_code == 429:
+            m = re.search(r"try again in ([\dhms.]+)", resp.text)
+            raise RuntimeError("Дневной лимит Groq на сегодня исчерпан" + (f", сбросится через {m.group(1)}" if m else "") + ".")
         if resp.status_code != 200:
             raise RuntimeError(f"Groq {resp.status_code}: {resp.text[:300]}")
         try:
@@ -138,7 +152,7 @@ def groq_llm(model: str, api_key: str, base_url: str = "https://api.groq.com/ope
 
 def make_llm(settings: Settings) -> LLM:
     if settings.llm_provider == "groq":
-        return groq_llm(settings.groq_model, settings.stt_api_key, settings.stt_base_url)
+        return groq_llm(settings.groq_model, settings.stt_api_key, settings.stt_base_url, fallback_model=[m.strip() for m in settings.groq_fallback_model.split(',') if m.strip()])
     if settings.llm_provider == "gemini":
         return gemini_llm(settings.gemini_model)
     return anthropic_llm(settings.anthropic_model)
