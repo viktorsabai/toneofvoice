@@ -9,7 +9,7 @@
 ```
 Мини-ап в Telegram → API (tov/api.py) → распознавание речи (tov/transcribe.py)
                                        → Claude API (tov/generate.py) ← spec/*.md + твои отметки
-                                       → SQLite (tov/store.py): идеи, тексты, отметки «моё/чужое»
+                                       → Turso или SQLite (tov/store.py): идеи, тексты, отметки «моё/чужое»
 ```
 
 Текст пишет Claude через API. Правила голоса лежат в `spec/`:
@@ -40,12 +40,27 @@ python -m tov.cli --file мысль.txt --mode a --dry-run                     #
 Режимы: `a`, `b`, `g`. Длина: 15, 30, 45 секунд.
 Текст может содержать пометки `[ФАКТ: ...]`: там нужен твой реальный факт, бот его не выдумывает.
 
-## Запуск API для мини-апа
+## Деплой на Vercel
+
+Vercel находит `index.py` в корне и запускает его как Python-функцию. Папку `public/` отдаёт CDN.
+
+1. Импортируй репозиторий в Vercel.
+2. В Settings → Environment Variables добавь переменные из `.env.example`:
+   `ANTHROPIC_API_KEY`, `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_IDS`, `STT_API_KEY`,
+   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`.
+3. База: на Vercel файловая система не сохраняется, поэтому нужен Turso. Таблицы создаются сами при первом запросе.
+   Адрес: `turso db show <имя> --url`, токен: `turso db tokens create <имя>`.
+4. После деплоя проверь `https://<твой-домен>/api/health`.
+5. В BotFather укажи адрес деплоя как адрес мини-апа (Mini App URL / Menu Button).
+
+## Запуск локально
 
 ```bash
 cp .env.example .env     # заполни и экспортируй переменные в окружение
 uvicorn tov.api:app --host 0.0.0.0 --port 8000
 ```
+
+Без `TURSO_*` база лежит в `data/tov.db`.
 
 Нужно:
 - `TELEGRAM_BOT_TOKEN` и `ALLOWED_USER_IDS` (твой числовой id). Без них API никого не пустит.
@@ -67,7 +82,7 @@ uvicorn tov.api:app --host 0.0.0.0 --port 8000
 | GET, POST | `/api/ideas` | банк идей |
 | GET | `/api/ideas/{id}` | идея с версиями текстов |
 
-Папка `webapp/`, если она есть, отдаётся как статика: туда кладётся фронтенд мини-апа.
+Папка `public/` отдаётся как статика: туда кладётся фронтенд мини-апа (сейчас там заглушка).
 
 ## Тесты
 
@@ -78,6 +93,6 @@ pytest
 
 ## Что дальше
 
-1. Фронтенд мини-апа в `webapp/` по мокапу (четыре экрана).
+1. Фронтенд мини-апа в `public/` по мокапу (четыре экрана).
 2. Бот: кнопка запуска мини-апа и приём голосовых прямо в чате.
 3. Подбор `WORDS_PER_SECOND` по реальным записям.

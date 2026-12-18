@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -150,11 +151,13 @@ def create_app(
     return app
 
 
-def _default_app() -> FastAPI:
+def create_default_app() -> FastAPI:
     settings = config.load()
-    store = Store(settings.db_path)
+    store = Store.open(settings)
     writer = Writer(anthropic_llm(settings.anthropic_model), settings, store)
-    return create_app(settings, store, writer, webapp_dir=config.ROOT / "webapp")
+    # На Vercel папку public/ отдаёт CDN, поэтому монтируем её только локально.
+    public = None if os.environ.get("VERCEL") else config.ROOT / "public"
+    return create_app(settings, store, writer, webapp_dir=public)
 
 
 def __getattr__(name: str):
@@ -162,6 +165,6 @@ def __getattr__(name: str):
     # чтобы тесты не требовали ключей.
     if name == "app":
         global app
-        app = _default_app()
+        app = create_default_app()
         return app
     raise AttributeError(name)

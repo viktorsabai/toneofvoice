@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         p.error("нужна мысль текстом или --file")
 
     settings = config.load()
-    store = Store(settings.db_path)
+    store = Store.open(settings)
     avoid = [open(path, encoding="utf-8").read() for path in args.avoid]
 
     if args.dry_run:

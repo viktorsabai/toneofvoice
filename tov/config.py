@@ -29,6 +29,8 @@ class Settings:
     stt_base_url: str
     stt_api_key: str
     stt_model: str
+    turso_url: str = ""
+    turso_token: str = ""
 
 
 def load() -> Settings:
@@ -44,4 +46,6 @@ def load() -> Settings:
         stt_base_url=os.environ.get("STT_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
         stt_api_key=os.environ.get("STT_API_KEY", ""),
         stt_model=os.environ.get("STT_MODEL", "whisper-1"),
+        turso_url=os.environ.get("TURSO_DATABASE_URL", "").strip(),
+        turso_token=os.environ.get("TURSO_AUTH_TOKEN", "").strip(),
     )
