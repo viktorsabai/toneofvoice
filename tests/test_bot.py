@@ -38,20 +38,6 @@ def blocks_reply():
     return "\n".join(f"{t} {i} (подача {i}): {p}" for t, picks in PICKS.items() for i, p in enumerate(picks, 1))
 
 
-CARD_REPLY = """РЕЖИМ: формат
-ФОРМАТ: decision
-СЛОЙ: ум
-МЫСЛЬ: умные молчат, тупые выкладывают
-ХУК: Умный анализирует и молчит.
-БИТ: тупой выкладывает
-БИТ: я собрал приложение
-БИТ: клиенты приходят сами
-ПРУФ: кейс #3
-ВОЗРАЖЕНИЕ: —
-ПОЧЕМУ: развилка и вывод
-"""
-
-
 SCRIPT_REPLY = "Умный анализирует и молчит.\nТупой просто выкладывает ролик.\nЯ собрал приложение, которое режет мою речь.\nКлиенты приходят сами."
 
 
@@ -67,8 +53,6 @@ def make():
             if "ПРАВКА ОТ ВИКТОРА" in user:
                 return "Умный молчит.\nТупой выкладывает."
             return SCRIPT_REPLY
-        if system.startswith("# Продюсер Виктора"):
-            return CARD_REPLY
         if system.startswith("Ты редактор-помощник"):
             return ANALYSIS
         if system == spec.STITCH_SYSTEM:
@@ -134,17 +118,19 @@ def test_say_it_differently_then_new_thought():
     assert len(store.list_ideas(7)) == 2  # дальше снова новая мысль
 
 
-def test_legacy_blocks_still_reachable_and_drafts_list():
+def test_drafts_list_and_reopen_old_reel():
+    from tov import reel as R
     bot, tg, store = make()
     bot.handle(msg(text="/drafts"))
     assert "Черновиков пока нет" in tg.sent[-1][0]
-    bot.handle(msg(text=DICT))
-    idea = store.list_ideas(7)[0]["id"]
-    bot.handle(cb(f"g:{idea}:auto:45"))
-    assert "<b>Рилс</b> · 45 с" in tg.sent[-1][0]
+    result = bot.writer.blocks(7, DICT, 45, None)
+    rid = store.save_reel(7, title="т", raw_text=DICT, seconds=45, mood=result["mood"], state=R.new_state(result))
     bot.handle(msg(text="/drafts"))
     text, kb = tg.sent[-1]
     assert text == "Черновики:" and "45 с" in kb[0][0]["text"]
+    n = len(tg.sent)
+    bot.handle(cb(kb[0][0]["callback_data"]))
+    assert len(tg.sent) == n + 1 and "<b>Рилс</b> · 45 с" in tg.sent[-1][0]
 
 
 def R_block(st, key):

@@ -13,7 +13,6 @@ import time
 
 import httpx
 
-from . import producer
 from . import reel as R
 from . import spec
 from .config import Settings
@@ -102,53 +101,6 @@ def esc(text: str) -> str:
 BLOCK_LABELS = {"hook": "Хук", "setup": "Завязка", "turn": "Поворот", "end": "Концовка"}
 
 
-def moods_keyboard(idea_id: int, rec: str | None) -> list:
-    return [[_btn(("★ " if k == rec else "") + MOOD_NAMES[k], f"m:{idea_id}:{k}")] for k in spec.MOODS]
-
-
-def duration_keyboard(idea_id: int, mood: str) -> list:
-    return [
-        [_btn(f"{d} с", f"g:{idea_id}:{mood}:{d}") for d in spec.DURATIONS],
-        [_btn("‹ Другое настроение", f"o:{idea_id}")],
-    ]
-
-
-def understand_keyboard(idea_id: int, rec: str, seconds: int) -> list:
-    return [
-        [_btn(f"★ {MOOD_NAMES[rec]} · {seconds} с: собрать сразу", f"g:{idea_id}:{rec}:{seconds}")],
-        [_btn("Настроить настроение и длину", f"o:{idea_id}")],
-    ]
-
-
-def render_card(card: dict, seconds: int) -> str:
-    """Карточка решения продюсера в чате."""
-    if card["mode"] == "разговор":
-        return f"<b>Разговор</b>\n{esc(card.get('reply') or 'Расскажи, что за этим стоит.')}"
-    head = f"<b>{esc(card['format_title'])}" + (f" · слой: {esc(card['layer'])}" if card.get("layer") else "") + f" · {seconds} с</b>"
-    out = [head]
-    if card.get("thought"):
-        out.append(f"<b>{esc(card['thought'])}</b>")
-    if card.get("hook"):
-        out.append(f"<b>Хук</b>\n{esc(card['hook'])}")
-    beats = [b for b in card.get("beats", []) if not b.get("hook")]
-    if beats:
-        out.append("\n".join(f"<code>{b['from']}–{b['to']} с</code> {esc(b['text'])}" for b in beats))
-    pr = card.get("proof") or {}
-    if pr.get("kind") == "case":
-        out.append(f"<b>Кейс:</b> {esc(pr['title'])}")
-    elif pr.get("kind") == "fact":
-        out.append(f"⚠ <b>Не хватает факта:</b> {esc(pr['need'])}")
-    elif pr.get("kind") == "given":
-        out.append(f"<b>Факт:</b> {esc(pr['text'][:120])}")
-    elif pr.get("kind") == "skipped":
-        out.append("<i>Без факта</i>")
-    if card.get("objection"):
-        out.append(f"<blockquote>{esc(card['objection'])}</blockquote>")
-    if card.get("why"):
-        out.append(f"<i>{esc(card['why'])}</i>")
-    return "\n\n".join(out)
-
-
 def script_keyboard(idea_id: int, seconds: int, app_url: str = "") -> list:
     rows = [
         [_btn("Короче", f"x:{idea_id}:short"), _btn("Жёстче", f"x:{idea_id}:sharp"), _btn("Другой хук", f"x:{idea_id}:hook")],
@@ -162,19 +114,6 @@ def script_keyboard(idea_id: int, seconds: int, app_url: str = "") -> list:
 
 def render_script(res: dict) -> str:
     return f"{esc(res['text'])}\n\n<i>≈{res['seconds']} с · {res['words']} слов</i>"
-
-
-def card_keyboard(idea_id: int, card: dict, seconds: int, app_url: str = "") -> list:
-    if card["mode"] == "разговор":
-        rows = [[_btn(f"Всё равно собрать · {seconds} с", f"g:{idea_id}:auto:{seconds}")]]
-    else:
-        rows = [[_btn(f"★ {card['format_title']} · {seconds} с: писать", f"g:{idea_id}:auto:{seconds}")]]
-        if (card.get("proof") or {}).get("kind") == "fact":
-            rows.append([_btn("Сказать факт", f"pf:{idea_id}"), _btn("Пропустить факт", f"ps:{idea_id}")])
-        rows.append([_btn("Спорить", f"pa:{idea_id}"), _btn("Настроение и длина", f"o:{idea_id}")])
-    if app_url:
-        rows.append([{"text": "Настроить продюсера ↗", "web_app": {"url": app_url}}])
-    return rows
 
 
 def reel_keyboard(rid: int, state: dict, app_url: str = "") -> list:
@@ -293,27 +232,6 @@ class Bot:
     def _seconds(self, uid: int) -> int:
         return int(self.store.get_prefs(uid).get("seconds", DEFAULT_SECONDS))
 
-    def _save_card(self, uid: int, idea_id: int, card: dict) -> None:
-        self.store.set_pref(uid, f"card:{idea_id}", json.dumps(card, ensure_ascii=False))
-
-    def _load_card(self, uid: int, idea_id: int) -> dict | None:
-        raw = self.store.get_prefs(uid).get(f"card:{idea_id}")
-        try:
-            return json.loads(raw) if raw else None
-        except ValueError:
-            return None
-
-    def _send_card(self, uid: int, chat_id: int, idea_id: int, card: dict, mid: int | None = None) -> None:
-        seconds = self._seconds(uid)
-        text, kb = render_card(card, seconds), card_keyboard(idea_id, card, seconds, self.s.public_url)
-        if mid:
-            try:
-                self.tg.edit(chat_id, mid, text, kb, html=True)
-                return
-            except Exception:
-                pass
-        self.tg.send(chat_id, text, kb, html=True)
-
     def _save_script(self, uid: int, idea_id: int, res: dict, seconds: int) -> None:
         self.store.set_pref(uid, f"script:{idea_id}", json.dumps({"res": res, "seconds": seconds}, ensure_ascii=False))
 
@@ -372,16 +290,10 @@ class Bot:
         data = cb.get("data", "")
         mid = cb["message"]["message_id"]
         kind, *rest = data.split(":")
-        if kind == "m":  # выбрали настроение, спрашиваем длину
-            idea_id, mood = int(rest[0]), rest[1]
+        if kind == "o":  # открыть черновик
             self.tg.answer(cb["id"])
-            self.tg.edit(chat_id, mid, f"{MOOD_NAMES[mood]}. Какая длина?", duration_keyboard(idea_id, mood))
-        elif kind == "o":
-            self.tg.answer(cb["id"])
-            if rest[0].startswith("r"):  # открыть черновик
+            if rest[0].startswith("r"):
                 self._render(uid, chat_id, int(rest[0][1:]), fresh=True)
-            else:
-                self.tg.edit(chat_id, mid, "Выбери настроение:", moods_keyboard(int(rest[0]), None))
         elif kind == "x":  # быстрая правка текста
             self.tg.answer(cb["id"], "Правлю…")
             self._revise(uid, chat_id, int(rest[0]), rest[1], mid)
@@ -392,26 +304,6 @@ class Bot:
             self.store.set_pending(uid, "revise", int(rest[0]))
             self.tg.answer(cb["id"])
             self.tg.send(chat_id, "Что поправить? Голосом или текстом.")
-        elif kind in ("pf", "pa"):  # сказать факт / поспорить: следующее сообщение пойдёт сюда
-            idea_id = int(rest[0])
-            self.store.set_pending(uid, "fact" if kind == "pf" else "argue", idea_id)
-            self.tg.answer(cb["id"])
-            self.tg.send(chat_id, "Называй факт, голосом или текстом." if kind == "pf" else "Что не так? Скажи голосом или напиши.")
-        elif kind == "ps":  # пропустить факт
-            idea_id = int(rest[0])
-            card = self._load_card(uid, idea_id)
-            self.tg.answer(cb["id"])
-            if card:
-                card["proof"] = {"kind": "skipped"}
-                self._save_card(uid, idea_id, card)
-                self._send_card(uid, chat_id, idea_id, card, mid)
-        elif kind == "g":  # собрать рилс
-            idea_id, mood, seconds = int(rest[0]), rest[1], int(rest[2])
-            card = self._load_card(uid, idea_id)
-            if card:
-                self.store.add_decision(uid, card, "ok")
-            self.tg.answer(cb["id"], "Собираю…")
-            self._build(uid, chat_id, idea_id, mood, seconds)
         elif kind == "r":
             self._block_action(uid, chat_id, mid, cb, int(rest[0]), rest[1], rest[2])
         elif kind == "u":  # другое настроение для блока
@@ -435,23 +327,6 @@ class Bot:
             self._done(uid, chat_id, mid, cb, int(rest[0]))
         else:
             self.tg.answer(cb["id"])
-
-    def _build(self, uid: int, chat_id: int, idea_id: int, mood: str, seconds: int) -> None:
-        idea = self.store.get_idea(uid, idea_id)
-        if not idea:
-            self.tg.send(chat_id, "Мысль не найдена, скинь заново.")
-            return
-        self.tg.typing(chat_id)
-        card = self._load_card(uid, idea_id)
-        material = producer.material_for(idea["raw_text"], card, self.store.list_cases(uid)) if card else idea["raw_text"]
-        prefs = self.store.get_prefs(uid)
-        if mood not in spec.MOODS:  # auto: настроение из профиля, иначе рекомендация из разбора
-            mood = prefs["mood"] if prefs.get("mood") in spec.MOODS else None
-        result = self.writer.blocks(uid, material, seconds, mood)
-        state = R.new_state(result)
-        rid = self.store.save_reel(uid, title=idea["title"], raw_text=material, seconds=seconds,
-                                   mood=result["mood"], state=state, idea_id=idea_id)
-        self._render(uid, chat_id, rid, fresh=True)
 
     def _block_action(self, uid, chat_id, mid, cb, rid, key, act) -> None:
         row = self.store.get_reel(uid, rid)

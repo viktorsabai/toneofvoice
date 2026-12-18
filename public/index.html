@@ -230,34 +230,8 @@
   .qbtn:active { background:var(--soft); }
   .qbtn:disabled { opacity:.4; }
   .dtag { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:0 12px; min-height:32px; font:600 13px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; color:var(--ink); }
-  .chip.dash { border-style:dashed; color:var(--mute); }
-  .dc { display:grid; gap:14px; }
-  .dc .thought { font-size:21px; line-height:1.3; font-weight:650; letter-spacing:-.02em; }
-  .dc .hook { background:var(--soft); border-radius:12px; padding:12px 14px; }
-  .dc .hook div { margin-top:4px; font-size:17px; font-weight:600; line-height:1.35; }
-  .dc .hook .mono { font-size:11px; margin:0; }
-  .beats { display:grid; gap:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
-  .beat { display:flex; gap:12px; padding:10px 14px; border-top:1px solid var(--line); font-size:15px; line-height:1.4; }
-  .beat:first-child { border-top:0; }
-  .beat .tm { flex:none; width:52px; color:var(--mute); font:600 12px/1.6 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; }
-  .obj { border:1px solid var(--ink); border-radius:12px; padding:12px 14px; font-size:15px; line-height:1.4; }
-  .why { color:var(--mute); font-size:14px; }
-  .bubble { background:var(--soft); border-radius:14px; padding:14px 16px; font-size:17px; line-height:1.4; }
-  .thread { display:grid; gap:8px; margin-top:16px; }
-  .thread .me { justify-self:end; max-width:86%; background:var(--ink); color:var(--bg); border-radius:14px 14px 4px 14px; padding:9px 13px; font-size:15px; }
-  .thread .ai { justify-self:start; max-width:90%; background:var(--soft); border-radius:14px 14px 14px 4px; padding:9px 13px; font-size:15px; }
   .askrow { display:flex; gap:8px; margin-top:14px; align-items:center; }
   .askrow input { flex:1; }
-  .factbox { border:1px dashed var(--line); border-radius:12px; padding:12px 14px; display:grid; gap:10px; }
-  .tonerow { display:grid; grid-template-columns:96px 1fr 38px 44px 44px; gap:8px; align-items:center; margin-top:8px; font-size:14px; }
-  .tbar { height:6px; border-radius:3px; background:var(--soft); overflow:hidden; } .tbar i { display:block; height:100%; background:var(--ink); transition:width .25s var(--ease); }
-  .tonerow .ib { width:44px; height:44px; }
-  .sw { flex:none; width:46px; height:28px; border-radius:14px; background:var(--soft); border:1px solid var(--line); position:relative; padding:0; transition:background .2s; }
-  .sw::after { content:""; position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:50%; background:var(--bg); box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .25s var(--ease); }
-  .sw.on { background:var(--ink); } .sw.on::after { transform:translateX(18px); }
-  .case { padding:12px 0; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:flex-start; }
-  .case b { display:block; font-size:16px; } .case p { margin:3px 0 0; color:var(--mute); font-size:14px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 
   .rec { width:96px; height:96px; background:var(--soft); color:var(--ink); border:1px solid var(--line); }
   .rec svg { width:34px; height:34px; stroke-width:1.7; }
@@ -320,8 +294,6 @@
 
   <section class="screen tabbed" id="s5">
     <h1>Профиль</h1>
-    <div class="seg" id="profSeg" style="--n:3"><i></i><button data-p="voice" class="on">Голос</button><button data-p="prod">Продюсер</button><button data-p="cases">Кейсы</button></div>
-    <div id="pVoice">
     <span class="mono sec">Длина и настроение по умолчанию</span>
     <div class="dur" id="seg2"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div>
     <div class="strip wrap" id="moodPref"></div>
@@ -335,25 +307,6 @@
     <input type="text" id="voiceNew" placeholder="Слово или фраза, например: чирикаю нормально" style="margin-top:12px">
     <div style="display:flex;gap:10px;margin-top:10px"><button class="btn ic" id="addForeign" data-ic="minus" aria-label="Не беру"></button><button class="btn main ic" id="addOwn" data-ic="plus" aria-label="Беру"></button></div>
     <a href="/arena.html" class="link" style="display:inline-block;margin:22px 0 0">Арена моделей: сравнить тексты</a>
-    </div>
-    <div id="pProd" style="display:none">
-      <span class="mono sec">Форматы</span>
-      <div class="group" id="fmtBox"></div>
-      <span class="mono sec">Пропорции тона</span>
-      <div id="toneBox"></div>
-      <span class="mono sec">Позиционирование</span>
-      <textarea id="posText" style="min-height:96px" placeholder="Кто ты в двух фразах. Пусто: продюсер возьмёт Product Observer."></textarea>
-      <button class="btn" id="posSave" style="width:100%;margin-top:10px">Сохранить</button>
-    </div>
-    <div id="pCases" style="display:none">
-      <span class="mono sec">Банк кейсов</span>
-      <p class="sub" style="margin:0 0 6px">Реальные случаи из практики. Продюсер берёт пруфы только отсюда.</p>
-      <div id="caseBox"></div>
-      <span class="mono sec" id="caseHead">Новый кейс</span>
-      <input type="text" id="caseTitle" placeholder="Название, например: Paradise">
-      <div class="askrow" style="align-items:flex-start"><textarea id="caseBody" style="min-height:96px" placeholder="Что было, что сделал, чем закончилось. Можно голосом."></textarea><button class="ib mic-s" id="caseMic" data-ic="mic" aria-label="Надиктовать"></button></div>
-      <div style="display:flex;gap:10px;margin-top:10px"><button class="btn" id="caseCancel" style="display:none">Отмена</button><button class="btn main" id="caseSave">Сохранить кейс</button></div>
-    </div>
   </section>
 
   <section class="screen" id="s6">
@@ -451,7 +404,7 @@ function go(n) {
   $('back').style.visibility = TABBED.includes(n) ? 'hidden' : 'visible';
   $('sel').classList.remove('on');
   if (n === 4) loadLibrary();
-  if (n === 5) { loadProfile(); setProf(S.prof); }
+  if (n === 5) loadProfile();
   document.querySelector('#s' + n).scrollTop = 0;
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { hap(); go(+b.dataset.t); });
@@ -912,69 +865,6 @@ $('gen').onclick = async () => {
 /* слайдер длины: после паузы пересобирает текст под новую длину */
 (() => { const inp = $('seg').querySelector('input'); let t = null;
   inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (S.step === 2 && S.script) refine('Перепиши под новую длину: сохрани суть и хук, подгони объём.'); }, 700); }); })();
-
-/* ---------- профиль: Голос / Продюсер / Кейсы ---------- */
-S.prof = 'voice'; S.pp = null; S.caseEdit = null;
-function setProf(p) {
-  S.prof = p; setSeg('profSeg', ['voice', 'prod', 'cases'].indexOf(p));
-  document.querySelectorAll('#profSeg button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
-  $('pVoice').style.display = p === 'voice' ? '' : 'none'; $('pProd').style.display = p === 'prod' ? '' : 'none'; $('pCases').style.display = p === 'cases' ? '' : 'none';
-  if (p === 'prod') loadProd(); if (p === 'cases') loadCases();
-}
-document.querySelectorAll('#profSeg button').forEach(b => b.onclick = () => { hap(); setProf(b.dataset.p); });
-async function loadProd() {
-  try { S.pp = await api('/api/prefs'); } catch (e) { toast(e.message, true); return; }
-  const fb = $('fmtBox'); fb.innerHTML = '';
-  S.pp.format_catalog.forEach(f => {
-    const r = E('div', 'row'); const t = E('span', 't'); t.append(E('span', 'tx', f.title), E('span', 'hint', f.hint));
-    const sw = E('button', 'sw' + (S.pp.formats.includes(f.key) ? ' on' : '')); sw.setAttribute('aria-label', f.title);
-    sw.onclick = async () => {
-      const on = S.pp.formats.includes(f.key); S.pp.formats = on ? S.pp.formats.filter(k => k !== f.key) : [...S.pp.formats, f.key]; hap(); sw.classList.toggle('on', !on);
-      try { await api('/api/prefs', { method: 'POST', json: { formats: S.pp.formats } }); } catch (e) { toast(e.message, true); }
-    };
-    r.append(t, sw); fb.append(r);
-  });
-  renderTones(); $('posText').value = S.pp.positioning || '';
-}
-function renderTones() {
-  const box = $('toneBox'); box.innerHTML = ''; const T = S.pp.tones;
-  Object.keys(S.pp.tone_titles).forEach(k => {
-    const r = E('div', 'tonerow'); const bar = E('div', 'tbar'); bar.innerHTML = '<i style="width:' + T[k] + '%"></i>';
-    const minus = E('button', 'ib'); minus.innerHTML = ic('minus'); const plus = E('button', 'ib'); plus.innerHTML = ic('plus');
-    minus.onclick = () => shiftTone(k, -5); plus.onclick = () => shiftTone(k, 5);
-    r.append(E('span', '', S.pp.tone_titles[k]), bar, E('span', 'mono', T[k] + '%'), minus, plus); box.append(r);
-  });
-}
-let toneTimer = null;
-function shiftTone(k, d) {
-  const T = S.pp.tones, others = Object.keys(T).filter(x => x !== k);
-  if (d > 0) { const src = others.filter(x => T[x] >= 5).sort((a, b) => T[b] - T[a])[0]; if (!src || T[k] + 5 > 100) return; T[src] -= 5; T[k] += 5; }
-  else { if (T[k] < 5) return; const dst = others.sort((a, b) => T[a] - T[b])[0]; T[k] -= 5; T[dst] += 5; }
-  hap(); renderTones(); clearTimeout(toneTimer);
-  toneTimer = setTimeout(async () => { try { await api('/api/prefs', { method: 'POST', json: { tones: T } }); } catch (e) { toast(e.message, true); } }, 500);
-}
-$('posSave').onclick = async () => { try { await api('/api/prefs', { method: 'POST', json: { positioning: $('posText').value } }); hap(); toast('Сохранено'); } catch (e) { toast(e.message, true); } };
-async function loadCases() {
-  try {
-    const { cases } = await api('/api/cases'); const box = $('caseBox'); box.innerHTML = '';
-    if (!cases.length) box.append(E('p', 'sub', 'Кейсов нет. Добавь первый ниже.'));
-    cases.forEach(c => {
-      const r = E('div', 'case'); const t = E('button'); t.style.cssText = 'flex:1;background:none;border:0;padding:0;text-align:left;min-height:44px;color:inherit;font:inherit';
-      t.append(E('b', '', c.title), E('p', '', c.body)); t.onclick = () => { S.caseEdit = c.id; $('caseTitle').value = c.title; $('caseBody').value = c.body; $('caseHead').textContent = 'Правка кейса'; $('caseCancel').style.display = ''; hap(); };
-      const x = E('button', 'del'); x.setAttribute('aria-label', 'Удалить'); x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-      x.onclick = async () => { hap(); try { await api('/api/cases/' + c.id, { method: 'DELETE' }); loadCases(); } catch (e) { toast(e.message, true); } };
-      r.append(t, x); box.append(r);
-    });
-  } catch (e) { toast(e.message, true); }
-}
-function caseReset() { S.caseEdit = null; $('caseTitle').value = ''; $('caseBody').value = ''; $('caseHead').textContent = 'Новый кейс'; $('caseCancel').style.display = 'none'; }
-$('caseCancel').onclick = caseReset;
-$('caseMic').onclick = () => miniMic($('caseMic'), t => { $('caseBody').value = (($('caseBody').value + ' ') + t).trim(); });
-$('caseSave').onclick = async () => {
-  const title = $('caseTitle').value.trim(), body = $('caseBody').value.trim(); if (!title || !body) { toast('Нужны название и текст', true); return; }
-  try { if (S.caseEdit) await api('/api/cases/' + S.caseEdit, { method: 'PUT', json: { title, body } }); else await api('/api/cases', { method: 'POST', json: { title, body } });
-    hap(); caseReset(); loadCases(); } catch (e) { toast(e.message, true); }
-};
 
 /* ---------- старт ---------- */
 (async () => {
