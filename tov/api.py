@@ -102,6 +102,18 @@ class ArgueIn(BaseModel):
     instruction: str = Field(min_length=1)
 
 
+class ScriptIn(BaseModel):
+    text: str = Field(min_length=1)
+    seconds: int = 30
+
+
+class ReviseIn(BaseModel):
+    text: str = Field(min_length=1)
+    draft: str = Field(min_length=1)
+    instruction: str = Field(min_length=1)
+    seconds: int = 30
+
+
 class MaterialFromCardIn(BaseModel):
     text: str = Field(min_length=1)
     card: dict
@@ -385,6 +397,24 @@ def create_app(
             raise HTTPException(502, f"model error: {exc}")
         store.add_decision(uid, body.card, "no", body.instruction)  # возражение тоже вкус: учимся на нём
         return card
+
+    @app.post("/api/script")
+    def make_script(body: ScriptIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        try:
+            return writer.script(uid, body.text, body.seconds)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+
+    @app.post("/api/script/revise")
+    def revise_script(body: ReviseIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        try:
+            return writer.rewrite_script(uid, body.text, body.draft, body.instruction, body.seconds)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
 
     @app.post("/api/producer/material")
     def producer_material(body: MaterialFromCardIn, uid: int = Depends(current_user)):

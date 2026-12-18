@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import producer, spec
+from . import producer, script as scr, spec
 from .config import Settings
 from .store import Store
 
@@ -421,6 +421,41 @@ class Writer:
         if card["mode"] != "разговор" and not card["hook"] and not card["thought"]:
             raise RuntimeError("продюсер не дал решения, попробуй сказать иначе")
         return card
+
+    # --- один проход: диктовка -> готовый текст ---
+    def _script_system(self, user_id: int) -> str:
+        return scr.system_prompt(
+            self.settings.spec_dir,
+            own_phrases=self.store.list_marks(user_id, "own"),
+            foreign_phrases=self.store.list_marks(user_id, "foreign"),
+            rules=[r["body"] for r in self.store.list_rules(user_id)],
+        )
+
+    def _script_ask(self, user_id: int, user_msg: str, source: str) -> str:
+        system = self._script_system(user_id)
+        out = scr.clean(self.llm(system, user_msg))
+        bad = scr.problems(out, source) if out else ["пусто"]
+        if bad:  # один повтор с конкретной претензией, дальше берём что есть
+            again = scr.clean(self.llm(system, user_msg + "\n\nПРОШЛАЯ ПОПЫТКА НЕ ПОДОШЛА: " + ", ".join(bad)
+                                       + ". Исправь это. Только «я», никаких «мы», цифры только из диктовки."))
+            if again and len(scr.problems(again, source)) <= len(bad):
+                out = again
+        if not out:
+            raise RuntimeError("модель вернула пустой текст, попробуй ещё раз")
+        return out
+
+    def script(self, user_id: int, text: str, seconds: int) -> dict:
+        out = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text)
+        return self._script_result(out)
+
+    def rewrite_script(self, user_id: int, text: str, draft: str, instruction: str, seconds: int) -> dict:
+        instruction = scr.QUICK.get(instruction, instruction)
+        out = self._script_ask(user_id, scr.build_revise(text, draft, instruction, seconds, self.settings.words_per_second), text)
+        return self._script_result(out)
+
+    def _script_result(self, out: str) -> dict:
+        n = spec.wc(out)
+        return {"text": out, "words": n, "seconds": round(n / self.settings.words_per_second)}
 
     def argue(self, user_id: int, text: str, card: dict, instruction: str, seconds: int) -> dict:
         ctx, cases, enabled = self._producer_ctx(user_id)
