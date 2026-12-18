@@ -38,6 +38,12 @@ SCHEMA = [
         created_at REAL NOT NULL,
         UNIQUE (user_id, phrase)
     )""",
+    """CREATE TABLE IF NOT EXISTS pending (
+        user_id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,
+        ref_id INTEGER NOT NULL,
+        created_at REAL NOT NULL
+    )""",
 ]
 
 IDEA_STATUSES = ("raw", "done")
@@ -141,3 +147,19 @@ class Store:
             "SELECT phrase FROM marks WHERE user_id=? AND kind=? ORDER BY id", (user_id, kind)
         ).rows
         return [r["phrase"] for r in rows]
+
+    # Ожидание следующего сообщения от пользователя (например, «что поправить»).
+    def set_pending(self, user_id: int, kind: str, ref_id: int) -> None:
+        self.db.execute(
+            "INSERT INTO pending (user_id, kind, ref_id, created_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET kind=excluded.kind, ref_id=excluded.ref_id, "
+            "created_at=excluded.created_at",
+            (user_id, kind, ref_id, time.time()),
+        )
+
+    def pop_pending(self, user_id: int) -> dict | None:
+        rows = self.db.execute("SELECT * FROM pending WHERE user_id=?", (user_id,)).rows
+        if not rows:
+            return None
+        self.db.execute("DELETE FROM pending WHERE user_id=?", (user_id,))
+        return rows[0]

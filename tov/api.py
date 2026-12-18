@@ -6,16 +6,18 @@
 """
 from __future__ import annotations
 
+import hmac
 import os
 from pathlib import Path
 from typing import Callable
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import config, spec
 from .config import Settings
+from .bot import Bot, TgClient, webhook_secret
 from .generate import Writer, make_llm
 from .store import Store
 from .tg_auth import validate_init_data
@@ -58,6 +60,7 @@ def create_app(
     writer: Writer,
     transcriber: Transcriber = stt,
     webapp_dir: Path | None = None,
+    tg: TgClient | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Tone of voice")
 
@@ -146,6 +149,31 @@ def create_app(
             raise HTTPException(404, "idea not found")
         return {**row, "texts": store.list_texts(uid, idea_id)}
 
+    bot = Bot(settings, store, writer, tg, transcriber) if tg else None
+
+    @app.post("/api/telegram")
+    async def telegram_webhook(
+        request: Request,
+        x_telegram_bot_api_secret_token: str = Header(default=""),
+    ):
+        if not bot or not hmac.compare_digest(
+            x_telegram_bot_api_secret_token, webhook_secret(settings.bot_token)
+        ):
+            raise HTTPException(403, "bad secret")
+        update = await request.json()
+        bot.handle(update)  # ошибки внутри показываются в чате, Telegram всегда получает 200
+        return {"ok": True}
+
+    @app.get("/api/telegram/setup")
+    def telegram_setup(request: Request):
+        """Открой один раз в браузере: подключит чат бота к этому адресу."""
+        if not tg:
+            raise HTTPException(500, "TELEGRAM_BOT_TOKEN is not set")
+        host = request.headers.get("x-forwarded-host") or request.url.netloc
+        url = f"https://{host}/api/telegram"
+        tg.set_webhook(url, webhook_secret(settings.bot_token))
+        return {"ok": True, "webhook": url}
+
     if webapp_dir and webapp_dir.is_dir():
         app.mount("/", StaticFiles(directory=webapp_dir, html=True), name="webapp")
     return app
@@ -157,7 +185,8 @@ def create_default_app() -> FastAPI:
     writer = Writer(make_llm(settings), settings, store)
     # На Vercel папку public/ отдаёт CDN, поэтому монтируем её только локально.
     public = None if os.environ.get("VERCEL") else config.ROOT / "public"
-    return create_app(settings, store, writer, webapp_dir=public)
+    tg = TgClient(settings.bot_token) if settings.bot_token else None
+    return create_app(settings, store, writer, webapp_dir=public, tg=tg)
 
 
 def __getattr__(name: str):
