@@ -399,26 +399,30 @@ class Writer:
             rules=[r["body"] for r in self.store.list_rules(user_id)],
         )
 
-    def _script_ask(self, user_id: int, user_msg: str, source: str) -> str:
+    def _script_ask(self, user_id: int, user_msg: str, source: str, min_words: int = 0) -> str:
         system = self._script_system(user_id)
         out = scr.clean(self.llm(system, user_msg))
-        bad = scr.problems(out, source) if out else ["пусто"]
+        bad = scr.problems(out, source, min_words) if out else ["пусто"]
         if bad:  # один повтор с конкретной претензией, дальше берём что есть
             again = scr.clean(self.llm(system, user_msg + "\n\nПРОШЛАЯ ПОПЫТКА НЕ ПОДОШЛА: " + ", ".join(bad)
                                        + ". Исправь это. Только «я», никаких «мы», цифры только из диктовки."))
-            if again and len(scr.problems(again, source)) <= len(bad):
+            nb = len(scr.problems(again, source, min_words)) if again else 99
+            if again and (nb < len(bad) or (nb == len(bad) and spec.wc(again) >= spec.wc(out))):
                 out = again
         if not out:
             raise RuntimeError("модель вернула пустой текст, попробуй ещё раз")
         return out
 
     def script(self, user_id: int, text: str, seconds: int) -> dict:
-        out = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text)
+        lo = scr.target(seconds, self.settings.words_per_second)[0]
+        out = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text, int(lo * 0.8))
         return self._script_result(out)
 
     def rewrite_script(self, user_id: int, text: str, draft: str, instruction: str, seconds: int) -> dict:
         instruction = scr.QUICK.get(instruction, instruction)
-        out = self._script_ask(user_id, scr.build_revise(text, draft, instruction, seconds, self.settings.words_per_second), text)
+        lo = scr.target(seconds, self.settings.words_per_second)[0]
+        out = self._script_ask(user_id, scr.build_revise(text, draft, instruction, seconds, self.settings.words_per_second), text,
+                               int(lo * 0.8) if instruction.startswith(scr.RESIZE) else 0)
         return self._script_result(out)
 
     def _script_result(self, out: str) -> dict:

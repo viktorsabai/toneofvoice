@@ -7,6 +7,9 @@ from tov.generate import Writer
 from tov.store import Store
 
 
+LONG = " ".join(["Я сделал бота и он режет мою речь на нормальный текст."] * 8)
+
+
 def make(replies):
     root = Path(__file__).resolve().parent.parent
     s = Settings(anthropic_model="m", db_path=Path(tempfile.mkdtemp()) / "t.db", spec_dir=root / "spec",
@@ -33,16 +36,16 @@ def test_problems_catch_we_and_invented_digits():
 
 
 def test_script_retries_once_on_we_and_one_call_when_clean():
-    w, calls = make(["Мы сделали бота.\nМы молодцы.", "Я сделал бота.\nЯ молодец."])
+    w, calls = make(["Мы " + LONG, LONG])
     res = w.script(7, "сделал бота, молодец", 30)
     assert res["text"].startswith("Я сделал") and len(calls) == 2 and "ПРОШЛАЯ ПОПЫТКА" in calls[1][1]
-    w2, calls2 = make(["Я сделал бота.\nЯ молодец."])
+    w2, calls2 = make([LONG])
     w2.script(7, "сделал бота", 30)
     assert len(calls2) == 1  # на хороший ответ уходит один запрос к модели
 
 
 def test_script_prompt_has_voice_rules_and_length():
-    w, calls = make(["Я сделал бота."])
+    w, calls = make([LONG])
     w.script(7, "сделал бота", 45)
     system, user = calls[0]
     assert system.startswith("# Редактор-продюсер Виктора") and "Только «я»" in system
@@ -59,3 +62,18 @@ def test_quick_commands_expand_and_empty_raises():
         assert False
     except RuntimeError as e:
         assert "пустой" in str(e)
+
+
+def test_too_short_script_is_retried_with_length_demand():
+    w, calls = make(["Я сделал бота.", LONG])
+    res = w.script(7, "сделал бота", 30)
+    assert len(calls) == 2 and "слишком коротко" in calls[1][1] and res["words"] > 50
+
+
+def test_resize_is_checked_but_quick_edits_are_not():
+    w, calls = make(["Я сделал бота.", LONG])
+    w.rewrite_script(7, "сделал бота", LONG, scr.RESIZE + ": подгони", 30)
+    assert len(calls) == 2  # смена длины требует объёма
+    w2, calls2 = make(["Я сделал бота."])
+    w2.rewrite_script(7, "сделал бота", LONG, "short", 30)
+    assert len(calls2) == 1  # «короче» намеренно режет

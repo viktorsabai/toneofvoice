@@ -43,8 +43,8 @@ def target(seconds: int, wps: float) -> tuple[int, int]:
 def build_message(text: str, seconds: int, wps: float) -> str:
     lo, hi = target(seconds, wps)
     return (f"ДИКТОВКА ВИКТОРА (сырая речь):\n{text.strip()}\n\n"
-            f"ДЛИНА: рилс на {seconds} секунд, это {lo}–{hi} слов. Если материала в диктовке меньше, "
-            "напиши короче, но не выдумывай и не растягивай.")
+            f"ДЛИНА: рилс на {seconds} секунд, это {lo}–{hi} слов. Выдержи объём: если материала мало, "
+            "развивай его мысль (почему, контраст, следствие), но не добавляй новых фактов.")
 
 
 def build_revise(text: str, draft: str, instruction: str, seconds: int, wps: float) -> str:
@@ -67,8 +67,13 @@ def clean(raw: str) -> str:
     return "\n".join(lines)
 
 
-def problems(out: str, source: str) -> list[str]:
+RESIZE = "Перепиши под новую длину"
+
+
+def problems(out: str, source: str, min_words: int = 0) -> list[str]:
     found = list(spec.variant_problems(out))
+    if min_words and spec.wc(out) < min_words:
+        found.append(f"слишком коротко: {spec.wc(out)} слов, нужно не меньше {min_words}. Развей его мысль (почему, контраст, следствие), без новых фактов")
     src = set(_DIGITS.findall(source))
     if any(d not in src for d in _DIGITS.findall(out)):
         found.append("выдуманные цифры")
