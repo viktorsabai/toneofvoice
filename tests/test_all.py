@@ -197,7 +197,7 @@ def test_api_full_flow(env):
         headers=H(),
         json={"text": "мысль", "mode": "g", "seconds": 30, "avoid_text_ids": [r1["id"]]},
     ).json()
-    assert "Текст ролика." in llm.calls[-1][1] and "Забудь их полностью" in llm.calls[-1][1]
+    assert any("Текст ролика." in c[1] and "Забудь их полностью" in c[1] for c in llm.calls)
     assert r2["id"] != r1["id"]
 
     assert client.post("/api/marks", headers=H(), json={"phrase": "чирикаю", "kind": "own"}).status_code == 200
@@ -220,3 +220,33 @@ def test_api_cannot_read_other_users_text(env):
     tid = store.save_text(99, "g", 30, "чужой текст")
     r = client.post(f"/api/texts/{tid}/revise", headers=H(), json={"instruction": "x"})
     assert r.status_code == 404
+
+
+def test_check_text_catches_hard_rules():
+    from tov import spec
+    bad = "Короче, мы сделали. Пруф: это работает. " + "слово " * 10
+    probs = spec.check_text(bad, 30, 2.7)
+    joined = " ".join(probs)
+    assert "мы" in joined and "Пруф" in joined and "паразит" in joined and "коротко" in joined
+    ok = ("Я сделал " + "слово " * 78).strip()
+    assert spec.check_text(ok, 30, 2.7) == []
+
+
+def test_writer_repairs_violations(tmp_path):
+    from tov.config import Settings
+    from tov.generate import Writer
+    from tov.store import Store
+    s = Settings(anthropic_model="m", db_path=tmp_path / "t.db", spec_dir=Path(__file__).resolve().parent.parent / "spec", words_per_second=2.7,
+                 bot_token="", allowed_user_ids=frozenset(), dev_user_id=None,
+                 stt_base_url="", stt_api_key="", stt_model="")
+    calls = []
+
+    def llm(system, user):
+        calls.append(user)
+        if "Что исправить" in user:
+            return "Я сделал " + "слово " * 78 + "\nПОЧЕМУ ТАК: хук"
+        return "Мы сделали " + "слово " * 78 + "\nПОЧЕМУ ТАК: хук"
+
+    w = Writer(llm, s, Store(s.db_path))
+    g = w.generate(1, "мысль", "g", 30)
+    assert g.text.startswith("Я сделал") and len(calls) == 2

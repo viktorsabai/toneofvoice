@@ -171,7 +171,23 @@ class Writer:
         user = spec.build_user_message(
             raw_thought, seconds, self.settings.words_per_second, avoid_texts
         )
-        return parse_output(self.llm(system, user))
+        g = parse_output(self.llm(system, user))
+        return self._repair(system, g, seconds)
+
+    def _repair(self, system: str, g: Generated, seconds: int, attempts: int = 2) -> Generated:
+        """Код проверяет жёсткие правила и просит модель починить нарушения (до двух раз)."""
+        wps = self.settings.words_per_second
+        best, best_problems = g, spec.check_text(g.text, seconds, wps)
+        for _ in range(attempts):
+            if not best_problems:
+                break
+            fixed = parse_output(self.llm(system, spec.build_repair_message(best.text, best_problems)))
+            problems = spec.check_text(fixed.text, seconds, wps)
+            if len(problems) <= len(best_problems):
+                best, best_problems = fixed, problems
+        if not best.why:
+            best.why = g.why
+        return best
 
     def revise(self, user_id: int, text_row: dict, instruction: str) -> Generated:
         system = self._system(user_id, text_row["mode"])

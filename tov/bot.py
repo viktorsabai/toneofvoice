@@ -207,7 +207,11 @@ class Bot:
         avoid = [t["body"] for t in self.store.list_texts(uid, idea_id)]
         g = self.writer.generate(uid, idea["raw_text"], mode, seconds, avoid or None)
         text_id = self.store.save_text(uid, mode, seconds, g.text, g.why, idea_id)
-        self.tg.send(chat_id, self._render(g, mode, seconds), result_keyboard(text_id, idea_id))
+        self._send_result(chat_id, g, mode, seconds, text_id, idea_id)
+
+    def _send_result(self, chat_id, g, mode, seconds, text_id, idea_id) -> None:
+        self.tg.send(chat_id, g.text)  # только текст, без приписок: долгое нажатие копирует всё
+        self.tg.send(chat_id, self._meta(g, mode, seconds), result_keyboard(text_id, idea_id))
 
     def _revise(self, uid: int, chat_id: int, text_id: int, instruction: str) -> None:
         row = self.store.get_text(uid, text_id)
@@ -217,12 +221,12 @@ class Bot:
         self.tg.typing(chat_id)
         g = self.writer.revise(uid, row, instruction)
         new_id = self.store.save_text(uid, row["mode"], row["seconds"], g.text, g.why, row["idea_id"])
-        self.tg.send(chat_id, self._render(g, row["mode"], row["seconds"]), result_keyboard(new_id, row["idea_id"]))
+        self._send_result(chat_id, g, row["mode"], row["seconds"], new_id, row["idea_id"])
 
     @staticmethod
-    def _render(g, mode: str, seconds: int) -> str:
+    def _meta(g, mode: str, seconds: int) -> str:
         words = len(g.text.split())
-        out = f"{g.text}\n\n— {MODE_NAMES[mode]} · {seconds} с · {words} слов"
+        out = f"{MODE_NAMES[mode]} · {seconds} с · {words} слов"
         if g.missing_facts:
             out += "\n\nНужны твои факты:\n" + "\n".join(g.missing_facts)
         if g.why:

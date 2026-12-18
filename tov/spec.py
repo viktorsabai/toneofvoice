@@ -1,6 +1,8 @@
 """Сборка промптов из файлов спецификации и отметок «моё/чужое»."""
 from __future__ import annotations
 
+import re
+
 from pathlib import Path
 
 MODES = {
@@ -105,6 +107,54 @@ def build_revise_message(current_text: str, instruction: str) -> str:
             "",
             "Просьба:",
             instruction.strip(),
+        ]
+    )
+
+
+_WE_RE = re.compile(r"\b(мы|нас|нам|нами|наш\w*|у нас)\b", re.IGNORECASE)
+_LABEL_RE = re.compile(r"(^|[\s.!?])(Пруф|Утверждение|Вердикт|Тезис)\s*:", re.IGNORECASE)
+_FILLER_START_RE = re.compile(r"^\s*(короче|ну|так|вот|слушай|знаешь)\b[\s,.\-—–]", re.IGNORECASE)
+_THAI_RE = re.compile(r"[\u0E00-\u0E7F]")
+_GREETING_RE = re.compile(r"^\s*(всем привет|привет|друзья|сегодня я расскажу)", re.IGNORECASE)
+
+
+def check_text(text: str, seconds: int, words_per_second: float) -> list[str]:
+    """Жёсткие правила, которые проверяются кодом, а не моделью. Пустой список = всё в порядке."""
+    problems: list[str] = []
+    words = len(re.findall(r"\S+", text))
+    lo, hi = target_words(seconds, words_per_second)
+    if words < lo - 4:
+        problems.append(f"Слишком коротко: {words} слов, нужно {lo}-{hi}. Добавь материал из диктовки "
+                        "(диалог, число, поворот), не воду.")
+    elif words > hi + 4:
+        problems.append(f"Слишком длинно: {words} слов, нужно {lo}-{hi}. Убери слабое, оставь сильное.")
+    if _WE_RE.search(text):
+        problems.append("Есть «мы/нас/наш». Замени на «я» или на безличную форму («логи показали»).")
+    if _LABEL_RE.search(text):
+        problems.append("Есть служебные слова «Пруф:», «Утверждение:», «Вердикт:», «Тезис:». "
+                        "Убери ярлыки, оставь только сами фразы.")
+    if _FILLER_START_RE.search(text):
+        problems.append("Текст начинается со слова-паразита. Начни с самой сильной фразы диктовки.")
+    if _GREETING_RE.search(text):
+        problems.append("Текст начинается с приветствия. Убери, начни с сильной фразы.")
+    if _THAI_RE.search(text):
+        problems.append("Тайское письмо в тексте. Только русская транскрипция.")
+    return problems
+
+
+def build_repair_message(text: str, problems: list[str]) -> str:
+    return "\n".join(
+        [
+            "Это готовый текст для озвучки. Он нарушает правила. Исправь только перечисленное, "
+            "остальное, его ритм, обороты и структуру режима сохрани.",
+            "",
+            "Текст:",
+            text.strip(),
+            "",
+            "Что исправить:",
+            *[f"- {p}" for p in problems],
+            "",
+            "Верни полный исправленный текст и последней строкой ПОЧЕМУ ТАК: ...",
         ]
     )
 

@@ -69,8 +69,9 @@ def test_voice_to_result_flow():
     data = kb[0][0]["callback_data"]
     assert data.startswith("g:")           # рекомендованный режим одной кнопкой
     bot.handle(cb(data))
-    text, kb = tg.sent[-1]
-    assert text.startswith("Я сделал бота")
+    text, kb = tg.sent[-2]
+    assert text.startswith("Я сделал бота") and "слов" not in text  # текст отдельно, без приписок
+    kb = tg.sent[-1][1]
     ids = [b["callback_data"] for row in kb for b in row]
     assert any(i.startswith("a:") for i in ids) and any(i.startswith("n:") for i in ids)
     # новая версия не падает и сохраняет второй текст

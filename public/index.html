@@ -35,13 +35,20 @@
   .bar { position:absolute; left:0; right:0; bottom:0; padding:14px 22px calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(#fff0,#fff 28%); z-index:9;
     display:flex; gap:10px; transform:translateY(120%); transition:transform .45s var(--ease); }
   .bar.on { transform:none; }
-  .btn { border:0; border-radius:16px; padding:17px 20px; font:600 17px/1 inherit; font-family:inherit; background:var(--soft); color:var(--ink);
+  .btn { height:54px; border:0; border-radius:16px; padding:0 14px; font:600 16px/1 inherit; font-family:inherit; background:var(--soft); color:var(--ink);
+    display:flex; align-items:center; justify-content:center; text-align:center; white-space:nowrap;
     transition:transform .15s var(--ease), opacity .2s, background .2s; }
   .btn:active { transform:scale(.97); }
   .btn.main { background:var(--ink); color:#fff; flex:1; }
   .btn.blue { background:var(--blue); color:#fff; flex:1; }
   .btn:disabled { opacity:.35; }
-  .btn.ghost { background:none; color:var(--mute); padding:14px 12px; font-weight:500; }
+  .btn.ghost { background:none; color:var(--mute); height:44px; font-weight:500; justify-content:flex-start; padding:0; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; }
+  .grid .wide { grid-column:1 / -1; }
+  .copybox { position:fixed; inset:0; background:#000a; z-index:40; display:none; align-items:flex-end; }
+  .copybox.on { display:flex; }
+  .copybox div { background:#fff; width:100%; border-radius:22px 22px 0 0; padding:20px 20px calc(24px + env(safe-area-inset-bottom)); }
+  .copybox textarea { min-height:200px; font-size:17px; margin:10px 0 12px; }
 
   /* запись */
   .stage { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:300px; }
@@ -186,12 +193,16 @@
   <div class="bar" id="bar1"><button class="btn main" id="next1" disabled>Дальше</button></div>
   <div class="bar" id="bar2"><button class="btn blue" id="gen">Написать текст</button></div>
   <div class="bar" id="bar3">
-    <button class="btn main" id="approve">Забираю</button>
-    <button class="btn" id="again">Ещё</button>
-    <button class="btn" id="fixBtn">Поправить</button>
+    <div class="grid">
+      <button class="btn main wide" id="approve">Скопировать текст</button>
+      <button class="btn" id="again">Ещё версия</button>
+      <button class="btn" id="fixBtn">Поправить</button>
+      <button class="btn" id="modeBtn">Режим</button>
+    </div>
   </div>
   <div class="sel" id="sel"><button id="markOwn">Моё</button><button id="markForeign">Чужое</button></div>
   <div class="toast" id="toast"></div>
+  <div class="copybox" id="copybox"><div><div class="mono">Выдели и скопируй</div><textarea id="copyArea" readonly></textarea><button class="btn main" id="copyClose" style="width:100%">Готово</button></div></div>
 </div>
 
 <script>
@@ -374,12 +385,23 @@ $('fixBtn').onclick = () => {
   $('fixBtn').textContent = 'Поправить'; $('fixText').value = '';
   writeText(() => api(`/api/texts/${S.textId}/revise`, { method: 'POST', json: { instruction } }));
 };
+async function copyText(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  try {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); document.body.removeChild(ta); return ok;
+  } catch (e) { return false; }
+}
 $('approve').onclick = async () => {
-  try { await api(`/api/texts/${S.textId}/approve`, { method: 'POST' });
-    if (navigator.clipboard) navigator.clipboard.writeText($('text').innerText).catch(() => {});
-    toast('Забрано. Текст скопирован'); hap('medium');
-  } catch (e) { toast(e.message, true); }
+  const text = $('text').innerText.trim(); if (!text) return;
+  const ok = await copyText(text);
+  api(`/api/texts/${S.textId}/approve`, { method: 'POST' }).catch(() => {});
+  if (ok) { toast('Скопировано'); hap('medium'); }
+  else { $('copyArea').value = text; $('copybox').classList.add('on'); setTimeout(() => { $('copyArea').focus(); $('copyArea').select(); }, 50); }
 };
+$('copyClose').onclick = () => $('copybox').classList.remove('on');
+$('modeBtn').onclick = () => { hap(); go(2); };
 
 /* пометки «моё/чужое» по выделению */
 document.addEventListener('selectionchange', () => {
