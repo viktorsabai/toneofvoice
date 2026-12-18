@@ -96,6 +96,11 @@ class ScriptReviseIn(BaseModel):
     roles: list[str] = []
 
 
+class RateIn(BaseModel):
+    text: str = Field(min_length=1)
+    seconds: int = 30
+
+
 class ScriptLineIn(BaseModel):
     text: str = Field(min_length=1)
     draft: str = Field(min_length=1)
@@ -348,6 +353,13 @@ def create_app(
             return writer.rewrite_line(uid, body.text, body.draft, body.index, body.instruction, body.seconds, body.roles)
         except ValueError as exc:
             raise HTTPException(422, str(exc))
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+
+    @app.post("/api/script/rate")
+    def rate_script(body: RateIn, uid: int = Depends(current_user)):
+        try:
+            return writer.rate(uid, body.text, body.seconds)
         except Exception as exc:
             raise HTTPException(502, f"model error: {exc}")
 

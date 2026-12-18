@@ -17,6 +17,8 @@ QUICK = {
 }
 
 _DIGITS = re.compile(r"\d+")
+# книжные слова и штампы: если их не было в диктовке, модель их выдумала, и текст звучит как нейросетевой пафос
+_POMP = ("итерац", "парадигм", "трансформац", "масштабир", "экосистем", "инсайт", "синерги", "ценност", "мышлени", "гаснет", "тухнет", "разваливают", "оптимизац", "эффективност", "потенциал", "достигн")
 
 
 def _voice(spec_dir: Path) -> str:
@@ -47,8 +49,8 @@ def target(seconds: int, wps: float) -> tuple[int, int]:
 def build_message(text: str, seconds: int, wps: float) -> str:
     lo, hi = target(seconds, wps)
     return (f"ДИКТОВКА ВИКТОРА (сырая речь):\n{text.strip()}\n\n"
-            f"ДЛИНА: рилс на {seconds} секунд, это {lo}–{hi} слов. Выдержи объём: если материала мало, "
-            "развивай его мысль (почему, контраст, следствие), но не добавляй новых фактов.")
+            f"ДЛИНА: рилс на {seconds} секунд, это {lo}–{hi} слов. Если материала мало, текст получается короче, "
+            "воду и новые мысли не добавляй. Сначала найди угол ([УГОЛ]), потом пиши текст.")
 
 
 def build_revise(text: str, draft: str, instruction: str, seconds: int, wps: float, locked: list[str] | None = None) -> str:
@@ -67,6 +69,7 @@ RESIZE = "Перепиши под новую длину"
 
 ROLES = ("ХУК", "СУТЬ", "ПОВОРОТ", "ТОЧКА")
 ROLE_TITLES = {"ХУК": "Хук", "СУТЬ": "Суть", "ПОВОРОТ": "Поворот", "ТОЧКА": "Точка"}
+_ANGLE = re.compile(r"^[\s>*_`#]*(?:\[\s*УГОЛ\s*\]|УГОЛ\s*:)", re.IGNORECASE)
 _TAG = re.compile(r"^[\s>*_`#]*(?:\[\s*(ХУК|СУТЬ|ПОВОРОТ|ТОЧКА)\s*\]|(ХУК|СУТЬ|ПОВОРОТ|ТОЧКА)\s*:)\s*[:\-–—]?\s*", re.IGNORECASE)
 
 
@@ -74,6 +77,8 @@ def parse(raw: str) -> tuple[list[str], list[str | None]]:
     """Строки текста без кавычек и маркеров плюс роли, которые модель пометила тегами [ХУК]/[СУТЬ]/…"""
     lines, roles = [], []
     for ln in raw.replace("\r", "").split("\n"):
+        if _ANGLE.match(ln):  # служебная пометка про угол, вслух не читается
+            continue
         role = None
         m = _TAG.match(ln)
         if m:
@@ -134,7 +139,14 @@ def problems(out: str, source: str, min_words: int = 0, locked: list[str] | None
     if locked and lost_locked(out, locked):
         found.append("потеряны зафиксированные строки, их нужно оставить дословно")
     if min_words and spec.wc(out) < min_words:
-        found.append(f"слишком коротко: {spec.wc(out)} слов, нужно не меньше {min_words}. Развей его мысль (почему, контраст, следствие), без новых фактов")
+        found.append(f"слишком коротко: {spec.wc(out)} слов, нужно не меньше {min_words}. Добери только его собственными словами: договори его мысль простыми словами, вернись к хуку. Новых образов и мыслей не добавляй")
+    dangling = [ln for ln in parse(out)[0] if re.search(r"(?:^|[\s,])(?:но|и|а|что|чтобы|как|если|потому что|который|когда)[.…]?\s*$", ln.strip(), re.I)]
+    if dangling:
+        found.append("оборванные фразы, которые заканчиваются на союз: «" + dangling[0] + "». Каждая строка должна быть законченной мыслью")
+    low, srcl = out.lower(), source.lower()
+    pomp = sorted({w for w in _POMP if w in low and w not in srcl})
+    if pomp:
+        found.append("книжные слова и красивости, которых он не говорил (" + ", ".join(pomp) + "): замени простыми словами из его речи")
     src = set(_DIGITS.findall(source))
     if any(d not in src for d in _DIGITS.findall(out)):
         found.append("выдуманные цифры")

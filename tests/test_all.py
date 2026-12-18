@@ -152,6 +152,10 @@ class FakeLLM:
 
     def __call__(self, system, user):
         self.calls.append((system, user))
+        if system.startswith("# Оценка рилса"):
+            return getattr(self, "rate_out", None) or ('Вот оценка: {"verdict": "Слабо, но можно", "scores": {"hook": {"score": 11, "note": "н"}, "hold": {"score": "6", "note": "н"}, '
+                                                        '"save": {"score": 4, "note": "н"}, "share": {"score": 5, "note": "н"}, "voice": {"score": 0, "note": "н"}}, '
+                                                        '"reach": {"reach": "обычный", "saves": "что-то левое", "shares": "ниже обычного"}, "fix": "Начни с каши в голове"}')
         if system.startswith("Ты помогаешь Виктору"):
             return "ПОНЯЛ: ты про текст.\nРЕЖИМ: г\nПРИЧИНА: личная история"
         return "Текст ролика.\nПОЧЕМУ ТАК: тезис"
@@ -553,3 +557,15 @@ def test_script_line_endpoint(env):
     r = client.post("/api/script/line", headers=H(), json={"text": "мысль про бота", "draft": first["text"], "roles": first["roles"], "index": 0, "seconds": 30})
     assert r.status_code == 200, r.text
     assert client.post("/api/script/line", headers=H(), json={"text": "м", "draft": first["text"], "index": 99, "seconds": 30}).status_code == 422
+
+
+def test_rate_endpoint(env):
+    client, llm, _ = env
+    r = client.post("/api/script/rate", headers=H(), json={"text": "Я не могу снимать.\nВ голове каша.", "seconds": 30})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert [x["score"] for x in d["scores"]] == [10, 6, 4, 5, 1]  # зажато в 1..10
+    assert d["fix"] == "Начни с каши в голове"
+    assert [x["value"] for x in d["reach"]] == ["обычный", "обычный", "ниже обычного"]  # левое значение заменено
+    llm.rate_out = "не json"
+    assert client.post("/api/script/rate", headers=H(), json={"text": "т", "seconds": 30}).status_code == 502

@@ -420,9 +420,36 @@ class Writer:
                 out, lines, roles = restored, restored.split("\n"), []
         return out, scr.fill_roles(roles, len(lines))
 
+    def rate(self, user_id: int, text: str, seconds: int) -> dict:
+        """Оценка текста глазами SMM-продюсера: критерии 1-10, охват словами, одна главная правка."""
+        import json as _json, re as _re
+        system = (self.settings.spec_dir / "rate.md").read_text("utf-8").strip()
+        raw = self.llm(system, f"ТЕКСТ РИЛСА ({seconds} секунд):\n{text.strip()}")
+        m = _re.search(r"\{.*\}", raw, _re.S)
+        try:
+            d = _json.loads(m.group(0)) if m else {}
+        except ValueError:
+            d = {}
+        titles = {"hook": "Хук", "hold": "Удержание", "save": "Сохранения", "share": "Пересылки", "voice": "Звучит как ты"}
+        rows = []
+        for k, t in titles.items():
+            v = d.get("scores", {}).get(k) or {}
+            try:
+                sc = max(1, min(10, int(round(float(v.get("score"))))))
+            except (TypeError, ValueError):
+                continue
+            rows.append({"key": k, "title": t, "score": sc, "note": str(v.get("note", "")).strip()})
+        if len(rows) < 3 or not str(d.get("fix", "")).strip():
+            raise RuntimeError("модель не смогла оценить, попробуй ещё раз")
+        reach = d.get("reach") or {}
+        ok = {"ниже обычного", "обычный", "выше обычного"}
+        return {"verdict": str(d.get("verdict", "")).strip(), "scores": rows,
+                "reach": [{"title": t, "value": reach.get(k) if reach.get(k) in ok else "обычный"} for k, t in (("reach", "Охват"), ("saves", "Сохранения"), ("shares", "Пересылки"))],
+                "fix": str(d.get("fix", "")).strip()}
+
     def script(self, user_id: int, text: str, seconds: int) -> dict:
         lo = scr.target(seconds, self.settings.words_per_second)[0]
-        out, roles = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text, int(lo * 0.8))
+        out, roles = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text, int(lo * 0.65))
         return self._script_result(out, roles)
 
     def rewrite_script(self, user_id: int, text: str, draft: str, instruction: str, seconds: int,
@@ -432,7 +459,7 @@ class Writer:
         have = {ln.strip() for ln in draft.split("\n")}
         locked = [x.strip() for x in (locked or []) if x.strip() and x.strip() in have]  # только то, что реально есть в тексте
         msg = scr.build_revise(text, scr.tagged(draft, roles), instruction, seconds, self.settings.words_per_second, locked)
-        out, new_roles = self._script_ask(user_id, msg, text, int(lo * 0.8) if instruction.startswith(scr.RESIZE) else 0, locked, draft)
+        out, new_roles = self._script_ask(user_id, msg, text, int(lo * 0.65) if instruction.startswith(scr.RESIZE) else 0, locked, draft)
         return self._script_result(out, new_roles)
 
     def rewrite_line(self, user_id: int, text: str, draft: str, index: int, instruction: str, seconds: int,

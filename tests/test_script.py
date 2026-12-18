@@ -126,3 +126,27 @@ def test_rewrite_line_locks_everything_else():
     assert "ЗАФИКСИРОВАННЫЕ СТРОКИ" in calls[0][1] and "Середина один." in calls[0][1] and "ТОЛЬКО строку №2 (Суть)" in calls[0][1]
     assert "Хук." in lines and "Точка." in lines and "Середина два." in lines  # остальные вернулись на место
     assert len(res["roles"]) == len(lines) and res["roles"][0] == "ХУК"
+
+
+def test_pompous_words_not_in_source_are_flagged():
+    src = "я устал начинать и не доводить, хочу нормальную систему"
+    bad = "[ХУК] Я начинаю.\n[СУТЬ] Каждая итерация гасит энергию, и всё тухнет."
+    assert any("книжные" in p for p in scr.problems(bad, src))
+    ok = "[ХУК] Я начинаю.\n[СУТЬ] Я устал не доводить до конца."
+    assert not any("книжные" in p for p in scr.problems(ok, src))
+    # слово из его собственной диктовки ругать нельзя
+    assert not any("книжные" in p for p in scr.problems("[СУТЬ] Мне нужна итерация.", "нужна итерация"))
+
+
+def test_angle_note_is_not_part_of_text():
+    raw = "[УГОЛ] боль: не могу собрать мысль в план\n[ХУК] Я не могу снимать по сценарию.\n[СУТЬ] В голове каша.\n[ТОЧКА] Я собрал себе продюсера."
+    lines, roles = scr.parse(raw)
+    assert lines == ["Я не могу снимать по сценарию.", "В голове каша.", "Я собрал себе продюсера."]
+    assert roles == ["ХУК", "СУТЬ", "ТОЧКА"]
+    assert scr.clean("УГОЛ: x\nТекст.") == "Текст."
+    assert scr.parse("Угол зрения у меня другой.")[0] == ["Угол зрения у меня другой."]
+
+
+def test_dangling_line_is_flagged():
+    assert any("оборванные" in p for p in scr.problems("[ХУК] Я не знаю, как упростить, попробовал, но.\n[ТОЧКА] Всё.", "x"))
+    assert not any("оборванные" in p for p in scr.problems("[ХУК] Я попробовал, но не вышло.\n[ТОЧКА] Всё.", "x"))
