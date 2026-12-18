@@ -79,6 +79,21 @@ SCHEMA = [
         created_at REAL NOT NULL,
         UNIQUE(user_id, body)
     )""",
+    """CREATE TABLE IF NOT EXISTS cases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS decisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        card TEXT NOT NULL,
+        verdict TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS pending (
         user_id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -124,6 +139,11 @@ class Store:
             "SELECT * FROM ideas WHERE user_id=? AND id=?", (user_id, idea_id)
         ).rows
         return rows[0] if rows else None
+
+    def append_idea_text(self, user_id: int, idea_id: int, text: str) -> bool:
+        return self.db.execute(
+            "UPDATE ideas SET raw_text = raw_text || ? WHERE user_id=? AND id=?", ("\n" + text.strip(), user_id, idea_id)
+        ).affected > 0
 
     def set_idea_status(self, user_id: int, idea_id: int, status: str) -> bool:
         if status not in IDEA_STATUSES:
@@ -311,3 +331,59 @@ class Store:
             "ON CONFLICT(user_id, hash) DO UPDATE SET body=excluded.body",
             (user_id, key, body, time.time()),
         )
+
+    # --- банк кейсов: реальный материал, на котором держатся пруфы ---
+    def add_case(self, user_id: int, title: str, body: str) -> int:
+        title, body = title.strip(), body.strip()
+        if not title or not body:
+            raise ValueError("case needs title and body")
+        res = self.db.execute(
+            "INSERT INTO cases (user_id, title, body, created_at) VALUES (?,?,?,?)",
+            (user_id, title[:80], body[:1500], time.time()),
+        )
+        return int(res.last_insert_rowid)
+
+    def list_cases(self, user_id: int) -> list[dict]:
+        return self.db.execute(
+            "SELECT id, title, body FROM cases WHERE user_id=? ORDER BY id", (user_id,)
+        ).rows
+
+    def get_case(self, user_id: int, case_id: int) -> dict | None:
+        rows = self.db.execute(
+            "SELECT id, title, body FROM cases WHERE user_id=? AND id=?", (user_id, case_id)
+        ).rows
+        return rows[0] if rows else None
+
+    def update_case(self, user_id: int, case_id: int, title: str, body: str) -> bool:
+        title, body = title.strip(), body.strip()
+        if not title or not body:
+            raise ValueError("case needs title and body")
+        return self.db.execute(
+            "UPDATE cases SET title=?, body=? WHERE user_id=? AND id=?", (title[:80], body[:1500], user_id, case_id)
+        ).affected > 0
+
+    def delete_case(self, user_id: int, case_id: int) -> None:
+        self.db.execute("DELETE FROM cases WHERE user_id=? AND id=?", (user_id, case_id))
+
+    # --- память продюсера: что Виктор принял и что отверг ---
+    def add_decision(self, user_id: int, card: dict, verdict: str, note: str = "") -> int:
+        if verdict not in ("ok", "no"):
+            raise ValueError("verdict must be ok or no")
+        res = self.db.execute(
+            "INSERT INTO decisions (user_id, card, verdict, note, created_at) VALUES (?,?,?,?,?)",
+            (user_id, json.dumps(card, ensure_ascii=False), verdict, note.strip()[:300], time.time()),
+        )
+        return int(res.last_insert_rowid)
+
+    def recent_decisions(self, user_id: int, limit: int = 8) -> list[dict]:
+        rows = self.db.execute(
+            "SELECT card, verdict, note FROM decisions WHERE user_id=? ORDER BY id DESC LIMIT ?", (user_id, limit)
+        ).rows
+        out = []
+        for r in rows:
+            try:
+                card = json.loads(r["card"])
+            except ValueError:
+                continue
+            out.append({"card": card, "verdict": r["verdict"], "note": r["note"]})
+        return out

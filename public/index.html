@@ -222,6 +222,37 @@
   .mic-s.live { background:var(--danger); color:#fff; border-color:var(--danger); }
   .tabs button { font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; letter-spacing:.02em; font-size:10.5px; }
   .stage { min-height:220px; }
+  /* продюсер */
+  .dtag { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:0 12px; min-height:32px; font:600 13px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; color:var(--ink); }
+  .chip.dash { border-style:dashed; color:var(--mute); }
+  .dc { display:grid; gap:14px; }
+  .dc .thought { font-size:21px; line-height:1.3; font-weight:650; letter-spacing:-.02em; }
+  .dc .hook { background:var(--soft); border-radius:12px; padding:12px 14px; }
+  .dc .hook div { margin-top:4px; font-size:17px; font-weight:600; line-height:1.35; }
+  .dc .hook .mono { font-size:11px; margin:0; }
+  .beats { display:grid; gap:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .beat { display:flex; gap:12px; padding:10px 14px; border-top:1px solid var(--line); font-size:15px; line-height:1.4; }
+  .beat:first-child { border-top:0; }
+  .beat .tm { flex:none; width:52px; color:var(--mute); font:600 12px/1.6 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; }
+  .obj { border:1px solid var(--ink); border-radius:12px; padding:12px 14px; font-size:15px; line-height:1.4; }
+  .why { color:var(--mute); font-size:14px; }
+  .bubble { background:var(--soft); border-radius:14px; padding:14px 16px; font-size:17px; line-height:1.4; }
+  .thread { display:grid; gap:8px; margin-top:16px; }
+  .thread .me { justify-self:end; max-width:86%; background:var(--ink); color:var(--bg); border-radius:14px 14px 4px 14px; padding:9px 13px; font-size:15px; }
+  .thread .ai { justify-self:start; max-width:90%; background:var(--soft); border-radius:14px 14px 14px 4px; padding:9px 13px; font-size:15px; }
+  .askrow { display:flex; gap:8px; margin-top:14px; align-items:center; }
+  .askrow input { flex:1; }
+  .factbox { border:1px dashed var(--line); border-radius:12px; padding:12px 14px; display:grid; gap:10px; }
+  .tonerow { display:grid; grid-template-columns:96px 1fr 38px 44px 44px; gap:8px; align-items:center; margin-top:8px; font-size:14px; }
+  .tbar { height:6px; border-radius:3px; background:var(--soft); overflow:hidden; } .tbar i { display:block; height:100%; background:var(--ink); transition:width .25s var(--ease); }
+  .tonerow .ib { width:44px; height:44px; }
+  .sw { flex:none; width:46px; height:28px; border-radius:14px; background:var(--soft); border:1px solid var(--line); position:relative; padding:0; transition:background .2s; }
+  .sw::after { content:""; position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:50%; background:var(--bg); box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .25s var(--ease); }
+  .sw.on { background:var(--ink); } .sw.on::after { transform:translateX(18px); }
+  .case { padding:12px 0; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:flex-start; }
+  .case b { display:block; font-size:16px; } .case p { margin:3px 0 0; color:var(--mute); font-size:14px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+
   .rec { width:96px; height:96px; background:var(--soft); color:var(--ink); border:1px solid var(--line); }
   .rec svg { width:34px; height:34px; stroke-width:1.7; }
   .rec .stop { background:#fff; }
@@ -238,7 +269,6 @@
   </div>
 
   <section class="screen on tabbed" id="s1">
-    <div class="seg" id="modeSeg" style="--n:2;margin:6px auto 26px;max-width:260px"><i></i><button data-m="thought">Из мысли</button><button data-m="idea">Из идеи</button></div>
     <div class="say" id="say" aria-live="polite"></div>
     <div class="stage">
       <button class="rec" id="rec" aria-label="Записать">
@@ -251,19 +281,19 @@
     </div>
     <div class="alt"><button class="ib" id="typeToggle" data-ic="kbd" aria-label="Написать текстом"></button><button class="ib" id="saveIdea" data-ic="bookmark" aria-label="Сохранить в идеи"></button></div>
     <div class="field" id="field">
-      <textarea id="thought" aria-label="Мысль" placeholder="сырая речь, как есть"></textarea>
-      <textarea id="ideaTopic" aria-label="Тема" style="display:none" placeholder="тема и тейки, как есть"></textarea>
+      <textarea id="thought" aria-label="Мысль" placeholder="мысль, идея или просто разговор, как есть"></textarea>
     </div>
   </section>
 
   <section class="screen" id="s2">
-    <h1>Понял так</h1>
-    <div class="stagger">
-      <div class="card" id="summary"><div class="skel"><i></i><i></i></div></div>
-      <div><div class="mono">Настроение</div><div class="car" id="moods"></div><div class="dots" id="dots"></div></div>
-      <div><div class="mono">Длина</div>
-        <div class="dur" id="seg"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div></div>
+    <div class="dtag mono" id="dTag">Думаю</div>
+    <div id="dBody" style="margin-top:12px"></div>
+    <div id="dThread" class="thread"></div>
+    <div id="dLen">
+      <span class="mono sec">Длина</span>
+      <div class="dur" id="seg"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div>
     </div>
+    <div class="askrow"><input type="text" id="dArgue" placeholder="Спорь: слабый хук, не моё, другой формат…"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
   </section>
 
   <section class="screen" id="s3">
@@ -282,6 +312,8 @@
 
   <section class="screen tabbed" id="s5">
     <h1>Профиль</h1>
+    <div class="seg" id="profSeg" style="--n:3"><i></i><button data-p="voice" class="on">Голос</button><button data-p="prod">Продюсер</button><button data-p="cases">Кейсы</button></div>
+    <div id="pVoice">
     <span class="mono sec">Длина и настроение по умолчанию</span>
     <div class="dur" id="seg2"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div>
     <div class="strip wrap" id="moodPref"></div>
@@ -295,6 +327,25 @@
     <input type="text" id="voiceNew" placeholder="Слово или фраза, например: чирикаю нормально" style="margin-top:12px">
     <div style="display:flex;gap:10px;margin-top:10px"><button class="btn ic" id="addForeign" data-ic="minus" aria-label="Не беру"></button><button class="btn main ic" id="addOwn" data-ic="plus" aria-label="Беру"></button></div>
     <a href="/arena.html" class="link" style="display:inline-block;margin:22px 0 0">Арена моделей: сравнить тексты</a>
+    </div>
+    <div id="pProd" style="display:none">
+      <span class="mono sec">Форматы</span>
+      <div class="group" id="fmtBox"></div>
+      <span class="mono sec">Пропорции тона</span>
+      <div id="toneBox"></div>
+      <span class="mono sec">Позиционирование</span>
+      <textarea id="posText" style="min-height:96px" placeholder="Кто ты в двух фразах. Пусто: продюсер возьмёт Product Observer."></textarea>
+      <button class="btn" id="posSave" style="width:100%;margin-top:10px">Сохранить</button>
+    </div>
+    <div id="pCases" style="display:none">
+      <span class="mono sec">Банк кейсов</span>
+      <p class="sub" style="margin:0 0 6px">Реальные случаи из практики. Продюсер берёт пруфы только отсюда.</p>
+      <div id="caseBox"></div>
+      <span class="mono sec" id="caseHead">Новый кейс</span>
+      <input type="text" id="caseTitle" placeholder="Название, например: Paradise">
+      <div class="askrow" style="align-items:flex-start"><textarea id="caseBody" style="min-height:96px" placeholder="Что было, что сделал, чем закончилось. Можно голосом."></textarea><button class="ib mic-s" id="caseMic" data-ic="mic" aria-label="Надиктовать"></button></div>
+      <div style="display:flex;gap:10px;margin-top:10px"><button class="btn" id="caseCancel" style="display:none">Отмена</button><button class="btn main" id="caseSave">Сохранить кейс</button></div>
+    </div>
   </section>
 
   <section class="screen" id="s6">
@@ -305,7 +356,7 @@
   </section>
 
   <div class="bar up" id="bar1"><button class="btn main ic" id="next1" disabled data-ic="arrow" aria-label="Дальше"></button></div>
-  <div class="bar" id="bar2"><button class="btn main ic" id="gen" data-ic="arrow" aria-label="Собрать рилс"></button></div>
+  <div class="bar" id="bar2"><button class="btn main ic" id="gen" data-ic="arrow" aria-label="Писать сценарий"></button></div>
   <div class="bar" id="bar6"><button class="btn main ic" id="planGo" data-ic="arrow" aria-label="Собрать из этого"></button></div>
   <div class="bar" id="bar3"><button class="btn ic" id="stitch" data-ic="merge" aria-label="Склеить швы"></button><button class="btn main ic" id="copy" data-ic="copy" aria-label="Скопировать"></button></div>
   <nav class="tabs on" id="tabs" aria-label="Разделы">
@@ -386,13 +437,13 @@ const TABBED = [1, 4, 5];
 function go(n) {
   S.step = n;
   document.querySelectorAll('.screen').forEach(sc => { const k = +sc.id.slice(1); sc.classList.toggle('on', k === n); sc.classList.toggle('past', k < n && !TABBED.includes(n)); });
-  Object.entries(bars).forEach(([k, id]) => $(id).classList.toggle('on', +k === n));
+  Object.entries(bars).forEach(([k, id]) => $(id).classList.toggle('on', +k === n && (n !== 2 || (S.card && !S.deciding))));
   $('tabs').classList.toggle('on', TABBED.includes(n));
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', +b.dataset.t === n));
   $('back').style.visibility = TABBED.includes(n) ? 'hidden' : 'visible';
   $('sel').classList.remove('on');
   if (n === 4) loadLibrary();
-  if (n === 5) loadProfile();
+  if (n === 5) { loadProfile(); setProf(S.prof); }
   document.querySelector('#s' + n).scrollTop = 0;
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { hap(); go(+b.dataset.t); });
@@ -405,20 +456,9 @@ $('back').onclick = () => {
 };
 function setSeg(segId, idx) { const i = $(segId).querySelector('i'); if (i) i.style.transform = `translateX(${idx * 100}%)`; }
 
-/* режим на экране «Создать»: из мысли или из идеи */
-function setMode(m) {
-  S.mode = m;
-  $('thought').style.display = m === 'thought' ? '' : 'none';
-  $('ideaTopic').style.display = m === 'idea' ? '' : 'none';
-  $('saveIdea').style.display = m === 'thought' ? '' : 'none';
-  setSeg('modeSeg', m === 'idea' ? 1 : 0);
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  agentGreet();
-  updateNext();
-}
-function updateNext() { $('next1').disabled = S.mode === 'idea' ? !$('ideaTopic').value.trim() : !$('thought').value.trim(); }
-document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { hap(); setMode(b.dataset.m); });
-$('ideaTopic').oninput = updateNext;
+/* экран «Создать»: один вход, продюсер сам решает, что с этим делать */
+function setMode() { agentGreet(); updateNext(); }
+function updateNext() { $('next1').disabled = !$('thought').value.trim(); }
 
 /* ---------- запись с волной ---------- */
 const BARS = 28;
@@ -457,7 +497,7 @@ $('rec').onclick = async () => {
       $('status').textContent = 'распознаю…';
       try {
         const { text } = await api('/api/voice', { method: 'POST', body: fd });
-        const t = S.mode === 'idea' ? $('ideaTopic') : $('thought'); t.value = (t.value ? t.value.trim() + '\n' : '') + text;
+        const t = $('thought'); t.value = (t.value ? t.value.trim() + '\n' : '') + text;
         $('field').classList.add('on'); $('status').textContent = '';
         updateNext(); go(1); hap('light');
       } catch (e) { $('status').textContent = ''; toast('Не распознал: ' + e.message, true); }
@@ -472,7 +512,7 @@ $('rec').onclick = async () => {
     $('field').classList.add('on');
   }
 };
-$('typeToggle').onclick = () => { $('field').classList.toggle('on'); if ($('field').classList.contains('on')) setTimeout(() => (S.mode === 'idea' ? $('ideaTopic') : $('thought')).focus(), 300); };
+$('typeToggle').onclick = () => { $('field').classList.toggle('on'); if ($('field').classList.contains('on')) setTimeout(() => $('thought').focus(), 300); };
 $('thought').oninput = updateNext;
 
 $('saveIdea').onclick = async () => {
@@ -517,14 +557,10 @@ function agentGreet() {
   const part = h < 5 ? 'Ночь' : h < 12 ? 'Утро' : h < 18 ? 'День' : 'Вечер';
   const clock = String(h).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0');
   const L = [];
-  if (S.mode === 'idea') {
-    L.push('Брось идею в двух словах. Остальное напишу сам.', 'Надиктуй основу. Текст для рилса соберу я.');
-    if (c.ideas) L.push(`В идеях лежит ${c.ideas}. Дожми хоть одну, пока не протухла.`);
-  } else {
-    L.push(`${part}, ${clock}. Хватит откладывать — говори, как думаешь.`, 'Соберись, тряпка. Одна кнопка, одна мысль.', 'Мысль сама себя не запишет. Жми и говори.');
-    if (c.drafts) L.push(`В черновиках ${c.drafts} ${plural(c.drafts, ['рилс','рилса','рилсов'])}. Доделаем или пишем новое?`);
-    if (c.last) L.push(`«${c.last}» ждёт в черновиках. Вернёмся к нему?`);
-  }
+  L.push(`${part}, ${clock}. Хватит откладывать, говори как думаешь.`, 'Мысль, идея или просто бурчание. Разберусь сам.', 'Соберись. Одна кнопка, одна мысль.');
+  if (c.drafts) L.push(`В черновиках ${c.drafts} ${plural(c.drafts, ['рилс','рилса','рилсов'])}. Доделаем или пишем новое?`);
+  if (c.last) L.push(`«${c.last}» ждёт в черновиках. Вернёмся к нему?`);
+  if (c.ideas) L.push(`В идеях лежит ${c.ideas}. Дожмём хоть одну?`);
   agentSay(pick(L));
 }
 async function loadCtx() {
@@ -534,51 +570,7 @@ async function loadCtx() {
     S.ctx = { drafts: d.length, ideas: i.ideas.length, last: d.length ? d[0].title : '' };
   } catch (e) {}
 }
-function renderMoods(scroll) {
-  const g = $('moods'); g.innerHTML = ''; const dots = $('dots'); dots.innerHTML = '';
-  MOODS.forEach(([k, n, h]) => {
-    const r = document.createElement('button'); r.className = 'mc' + (S.mood === k ? ' on' : ''); r.dataset.k = k;
-    r.innerHTML = '<em></em><b></b><span></span>';
-    r.querySelector('em').textContent = S.recMood === k ? 'рекомендую' : '\u00a0';
-    r.querySelector('b').textContent = n; r.querySelector('span').textContent = h;
-    r.onclick = () => { S.mood = k; hap(); renderMoods(true); };
-    g.append(r); const d = document.createElement('i'); if (S.mood === k) d.className = 'on'; dots.append(d);
-  });
-  if (scroll !== false) { const on = g.querySelector('.on'); if (on) g.scrollTo({ left: on.offsetLeft - (g.clientWidth - on.clientWidth) / 2, behavior: scroll ? 'smooth' : 'auto' }); }
-}
-function field(label, text, dim) {
-  const d = document.createElement('div'); const l = document.createElement('div'); l.className = 'mono'; l.textContent = label;
-  const p = document.createElement('p'); p.textContent = text; if (dim) p.className = 'dim'; d.append(l, p); return d;
-}
-$('next1').onclick = async () => {
-  hap();
-  if (S.mode === 'idea') {
-    planIdea(); return;
-  }
-  const text = $('thought').value.trim(); if (!text) return;
-  S.origin = 1; startUnderstand(text);
-};
-async function startUnderstand(text) {
-  renderSeg(); S.recMood = null; renderMoods();
-  $('summary').innerHTML = '<div class="skel"><i></i><i></i></div>';
-  go(2);
-  try {
-    const u = await api('/api/understand', { method: 'POST', json: { text } });
-    const c = $('summary'); c.innerHTML = '';
-    if (u.summary) c.append(field('Тебя услышали', u.summary));
-    if (u.thesis) c.append(field('Главная мысль', u.thesis));
-    if (u.corrections && u.corrections.length) {
-      const d = document.createElement('div'); d.innerHTML = '<div class="mono">Поправил слова</div>';
-      u.corrections.forEach(x => { const r = document.createElement('div'); r.className = 'fix';
-        const a = document.createElement('s'); a.textContent = x.from; const b = document.createElement('b'); b.textContent = x.to;
-        const ar = document.createElement('span'); ar.className = 'ar'; ar.textContent = '→'; r.append(a, ar, b); d.append(r); });
-      c.append(d);
-    }
-    if (u.drop) c.append(field('Выброшу', u.drop, true));
-    if (u.mood) { S.recMood = u.mood; S.mood = S.prefMood !== 'auto' ? S.prefMood : u.mood; renderMoods(); }
-    if (!c.children.length) c.textContent = 'Не смог разобрать мысль, но рилс всё равно соберу.';
-  } catch (e) { $('summary').textContent = 'Не удалось свериться. Можно собирать рилс.'; toast(e.message, true); }
-}
+$('next1').onclick = () => { hap(); const text = $('thought').value.trim(); if (!text) return; S.origin = 1; startProducer(text); };
 
 /* ---------- рилс по блокам ---------- */
 function chosenMap(except) {
@@ -636,16 +628,17 @@ async function more(i, feedback, mood) {
 }
 function showBlocks() { S.view = 'blocks'; $('blocks').style.display = ''; $('textView').style.display = 'none'; $('reelTitle').textContent = 'Рилс по блокам';
   $('stitch').innerHTML = ic('merge'); renderBlocks(); }
-$('gen').onclick = async () => {
+async function runBlocks() {
   hap('medium'); go(3); S.view = 'blocks'; S.stitched = null; S.reelId = null;
   $('blocks').innerHTML = ''; $('textView').style.display = 'none'; $('loading').style.display = 'grid'; $('reelMeta').textContent = '';
   $('reelTitle').textContent = 'Собираю…';
   try {
-    const r = await api('/api/blocks', { method: 'POST', json: { text: $('thought').value.trim(), seconds: S.seconds, mood: S.mood } });
+    const r = await api('/api/blocks', { method: 'POST', json: { text: $('thought').value.trim(), seconds: S.seconds, mood: S.prefMood !== 'auto' ? S.prefMood : null } });
     S.blocks = r.blocks.map(b => ({ ...b, idx: 0, locked: false })); S.corrections = r.corrections || [];
     $('loading').style.display = 'none'; showBlocks(); hap('medium');
+    if (r.short) toast('Материала хватает на ~' + r.actual_seconds + ' с из ' + S.seconds + '. Добавь кейс или факт, либо выбери короче.');
   } catch (e) { $('loading').style.display = 'none'; $('reelTitle').textContent = 'Не вышло'; toast(e.message, true); }
-};
+}
 
 /* шторка выбора варианта */
 const FEEDBACK = [['smooth', 'Слишком гладко'], ['rough', 'Слишком грубо'], ['long', 'Длинно'], ['foreign', 'Не моё']];
@@ -849,25 +842,164 @@ async function miniMic(btn, onText) {
   } catch (e) { toast('Нет доступа к микрофону', true); }
 }
 
-/* ---------- из идеи: каркас, пункты, материал ---------- */
-S.plan = null;
-async function planIdea() {
-  const topic = $('ideaTopic').value.trim(); if (!topic) return;
-  $('next1').disabled = true; agentSay('Разбираю идею и собираю текст…', 200);
+/* ---------- продюсер: решение, спор, сценарий ---------- */
+S.dictation = ''; S.card = null; S.extra = ''; S.skipFact = false; S.thread = []; S.cardSec = 30; S.deciding = false;
+const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+async function startProducer(text, keep) {
+  if (!keep) { S.dictation = text; S.extra = ''; S.skipFact = false; S.thread = []; S.card = null; }
+  go(2); S.deciding = true; renderDecision();
   try {
-    const plan = await api('/api/idea/plan', { method: 'POST', json: { topic, takes: '' } });
-    const r = await api('/api/idea/material', { method: 'POST', json: { topic, takes: '', points: plan.points.map(p => ({ claim: p.claim, keep: true, proof: '' })) } });
-    $('thought').value = r.text; S.ideaId = r.idea_id; S.origin = 1; startUnderstand(r.text);
-  } catch (e) { toast(e.message, true); agentGreet(); }
-  updateNext();
+    const c = await api('/api/producer/decide', { method: 'POST', json: { text: S.dictation, seconds: S.seconds } });
+    S.card = c; S.cardSec = S.seconds;
+    if (c.mode === 'разговор' && c.reply) S.thread.push({ who: 'ai', text: c.reply });
+  } catch (e) { toast(e.message, true); if (!S.card) { go(1); S.deciding = false; return; } }
+  S.deciding = false; renderDecision();
 }
+function renderDecision() {
+  const c = S.card, body = $('dBody'), tag = $('dTag'); body.innerHTML = ''; tag.innerHTML = '';
+  $('bar2').classList.toggle('on', !!c && !S.deciding && S.step === 2);
+  if (!c || S.deciding && !c) { tag.textContent = 'Думаю'; const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i><i></i>'; body.append(k); renderThread(); return; }
+  if (S.deciding) { tag.textContent = 'Думаю'; const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i>'; body.append(k); renderThread(); return; }
+  tag.append(E('span', 'chip', c.format_title));
+  if (c.layer) tag.append(E('span', 'chip', 'слой: ' + c.layer));
+  if (c.mode === 'разговор') {
+    $('dLen').style.display = 'none';
+    body.append(E('div', 'bubble', c.reply || 'Расскажи, что за этим стоит.'));
+    $('dArgue').placeholder = 'Ответь продюсеру…';
+    renderThread(); return;
+  }
+  $('dLen').style.display = ''; $('dArgue').placeholder = 'Спорь: слабый хук, не моё, другой формат…';
+  const d = E('div', 'dc');
+  if (c.thought) d.append(E('div', 'thought', c.thought));
+  if (c.hook) { const h = E('div', 'hook'); h.append(E('div', 'mono', 'Хук')); h.append(E('div', '', c.hook)); d.append(h); }
+  const rest = (c.beats || []).filter(b => !b.hook);
+  if (rest.length) {
+    const f = S.seconds / (S.cardSec || S.seconds), bs = E('div', 'beats');
+    rest.forEach(b => { const r = E('div', 'beat'); r.append(E('span', 'tm', Math.round(b.from * f) + '–' + Math.round(b.to * f) + ' с'), E('span', '', b.text)); bs.append(r); });
+    d.append(bs);
+  }
+  const pr = c.proof || { kind: 'none' };
+  const chipRow = cls => t => { const w = E('div'); w.append(E('span', 'chip' + cls, t)); d.append(w); };
+  if (pr.kind === 'case') chipRow('')('Кейс: ' + pr.title);
+  else if (pr.kind === 'fact') {
+    if (S.extra) chipRow('')('Факт: ' + (S.extra.length > 40 ? S.extra.slice(0, 40) + '…' : S.extra));
+    else if (S.skipFact) chipRow(' dash')('без факта');
+    else {
+      const fb = E('div', 'factbox'); fb.append(E('div', 'mono', 'Не хватает факта'), E('div', '', pr.need));
+      const row = E('div', 'askrow'); row.style.marginTop = '0';
+      const inp = E('input'); inp.type = 'text'; inp.placeholder = 'Назови случай или цифру';
+      const mic = E('button', 'ib mic-s'); mic.innerHTML = ic('mic'); mic.onclick = () => miniMic(mic, t => { inp.value = (inp.value + ' ' + t).trim(); });
+      const ok = E('button', 'ib'); ok.innerHTML = ic('check'); ok.onclick = () => { const v = inp.value.trim(); if (v) { S.extra = (S.extra + ' ' + v).trim(); hap(); renderDecision(); } };
+      row.append(inp, mic, ok); fb.append(row);
+      const sk = E('button', 'link', 'Пропустить'); sk.style.justifySelf = 'start'; sk.onclick = () => { S.skipFact = true; hap(); renderDecision(); };
+      fb.append(sk); d.append(fb);
+    }
+  }
+  if (c.objection) { const o = E('div', 'obj'); o.append(E('div', 'mono', 'Продюсер возражает'), E('div', '', c.objection)); o.firstChild.style.marginBottom = '4px'; d.append(o); }
+  if (c.why) d.append(E('div', 'why', c.why));
+  body.append(d); renderThread();
+}
+function renderThread() {
+  const t = $('dThread'); t.innerHTML = '';
+  S.thread.forEach(m => t.append(E('div', m.who, m.text)));
+  setTimeout(() => { const sc = $('s2'); if (S.step === 2 && S.thread.length) sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }); }, 50);
+}
+async function argue() {
+  const t = $('dArgue').value.trim(); if (!t || S.deciding || !S.card) return;
+  $('dArgue').value = ''; hap(); S.thread.push({ who: 'me', text: t });
+  if (S.card.mode === 'разговор') { S.dictation += '\n' + t; await startProducer(null, true); return; }
+  S.deciding = true; renderDecision();
+  try {
+    const c = await api('/api/producer/argue', { method: 'POST', json: { text: S.dictation + (S.extra ? '\n' + S.extra : ''), seconds: S.seconds, card: S.card, instruction: t } });
+    S.card = c; S.cardSec = S.seconds; S.skipFact = false;
+    S.thread.push({ who: 'ai', text: c.objection || c.why || 'Поправил.' });
+  } catch (e) { toast(e.message, true); }
+  S.deciding = false; renderDecision();
+}
+$('dSend').onclick = argue;
+$('dArgue').onkeydown = e => { if (e.key === 'Enter') argue(); };
+$('dMic').onclick = () => miniMic($('dMic'), t => { $('dArgue').value = (($('dArgue').value + ' ') + t).trim(); argue(); });
+$('gen').onclick = async () => {
+  const c = S.card; if (!c || S.deciding) return;
+  let mat = S.dictation;
+  try { mat = (await api('/api/producer/material', { method: 'POST', json: { text: S.dictation, card: c, extra: S.extra } })).text; } catch (e) {}
+  $('thought').value = mat;
+  api('/api/producer/verdict', { method: 'POST', json: { card: c, verdict: 'ok' } }).catch(() => {});
+  runBlocks();
+};
+/* слайдер длины на экране решения пересчитывает тайминги без нового запроса */
+(() => { const inp = $('seg').querySelector('input'); const old = inp.oninput; inp.addEventListener('input', () => { if (S.step === 2 && S.card) renderDecision(); }); })();
+
+/* ---------- профиль: Голос / Продюсер / Кейсы ---------- */
+S.prof = 'voice'; S.pp = null; S.caseEdit = null;
+function setProf(p) {
+  S.prof = p; setSeg('profSeg', ['voice', 'prod', 'cases'].indexOf(p));
+  document.querySelectorAll('#profSeg button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  $('pVoice').style.display = p === 'voice' ? '' : 'none'; $('pProd').style.display = p === 'prod' ? '' : 'none'; $('pCases').style.display = p === 'cases' ? '' : 'none';
+  if (p === 'prod') loadProd(); if (p === 'cases') loadCases();
+}
+document.querySelectorAll('#profSeg button').forEach(b => b.onclick = () => { hap(); setProf(b.dataset.p); });
+async function loadProd() {
+  try { S.pp = await api('/api/prefs'); } catch (e) { toast(e.message, true); return; }
+  const fb = $('fmtBox'); fb.innerHTML = '';
+  S.pp.format_catalog.forEach(f => {
+    const r = E('div', 'row'); const t = E('span', 't'); t.append(E('span', 'tx', f.title), E('span', 'hint', f.hint));
+    const sw = E('button', 'sw' + (S.pp.formats.includes(f.key) ? ' on' : '')); sw.setAttribute('aria-label', f.title);
+    sw.onclick = async () => {
+      const on = S.pp.formats.includes(f.key); S.pp.formats = on ? S.pp.formats.filter(k => k !== f.key) : [...S.pp.formats, f.key]; hap(); sw.classList.toggle('on', !on);
+      try { await api('/api/prefs', { method: 'POST', json: { formats: S.pp.formats } }); } catch (e) { toast(e.message, true); }
+    };
+    r.append(t, sw); fb.append(r);
+  });
+  renderTones(); $('posText').value = S.pp.positioning || '';
+}
+function renderTones() {
+  const box = $('toneBox'); box.innerHTML = ''; const T = S.pp.tones;
+  Object.keys(S.pp.tone_titles).forEach(k => {
+    const r = E('div', 'tonerow'); const bar = E('div', 'tbar'); bar.innerHTML = '<i style="width:' + T[k] + '%"></i>';
+    const minus = E('button', 'ib'); minus.innerHTML = ic('minus'); const plus = E('button', 'ib'); plus.innerHTML = ic('plus');
+    minus.onclick = () => shiftTone(k, -5); plus.onclick = () => shiftTone(k, 5);
+    r.append(E('span', '', S.pp.tone_titles[k]), bar, E('span', 'mono', T[k] + '%'), minus, plus); box.append(r);
+  });
+}
+let toneTimer = null;
+function shiftTone(k, d) {
+  const T = S.pp.tones, others = Object.keys(T).filter(x => x !== k);
+  if (d > 0) { const src = others.filter(x => T[x] >= 5).sort((a, b) => T[b] - T[a])[0]; if (!src || T[k] + 5 > 100) return; T[src] -= 5; T[k] += 5; }
+  else { if (T[k] < 5) return; const dst = others.sort((a, b) => T[a] - T[b])[0]; T[k] -= 5; T[dst] += 5; }
+  hap(); renderTones(); clearTimeout(toneTimer);
+  toneTimer = setTimeout(async () => { try { await api('/api/prefs', { method: 'POST', json: { tones: T } }); } catch (e) { toast(e.message, true); } }, 500);
+}
+$('posSave').onclick = async () => { try { await api('/api/prefs', { method: 'POST', json: { positioning: $('posText').value } }); hap(); toast('Сохранено'); } catch (e) { toast(e.message, true); } };
+async function loadCases() {
+  try {
+    const { cases } = await api('/api/cases'); const box = $('caseBox'); box.innerHTML = '';
+    if (!cases.length) box.append(E('p', 'sub', 'Кейсов нет. Добавь первый ниже.'));
+    cases.forEach(c => {
+      const r = E('div', 'case'); const t = E('button'); t.style.cssText = 'flex:1;background:none;border:0;padding:0;text-align:left;min-height:44px;color:inherit;font:inherit';
+      t.append(E('b', '', c.title), E('p', '', c.body)); t.onclick = () => { S.caseEdit = c.id; $('caseTitle').value = c.title; $('caseBody').value = c.body; $('caseHead').textContent = 'Правка кейса'; $('caseCancel').style.display = ''; hap(); };
+      const x = E('button', 'del'); x.setAttribute('aria-label', 'Удалить'); x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      x.onclick = async () => { hap(); try { await api('/api/cases/' + c.id, { method: 'DELETE' }); loadCases(); } catch (e) { toast(e.message, true); } };
+      r.append(t, x); box.append(r);
+    });
+  } catch (e) { toast(e.message, true); }
+}
+function caseReset() { S.caseEdit = null; $('caseTitle').value = ''; $('caseBody').value = ''; $('caseHead').textContent = 'Новый кейс'; $('caseCancel').style.display = 'none'; }
+$('caseCancel').onclick = caseReset;
+$('caseMic').onclick = () => miniMic($('caseMic'), t => { $('caseBody').value = (($('caseBody').value + ' ') + t).trim(); });
+$('caseSave').onclick = async () => {
+  const title = $('caseTitle').value.trim(), body = $('caseBody').value.trim(); if (!title || !body) { toast('Нужны название и текст', true); return; }
+  try { if (S.caseEdit) await api('/api/cases/' + S.caseEdit, { method: 'PUT', json: { title, body } }); else await api('/api/cases', { method: 'POST', json: { title, body } });
+    hap(); caseReset(); loadCases(); } catch (e) { toast(e.message, true); }
+};
+
 /* ---------- старт ---------- */
 (async () => {
-  try { const p = await api('/api/prefs'); S.seconds = p.seconds; S.prefMood = p.mood; if (p.mood !== 'auto') S.mood = p.mood; renderSeg(); renderMoods(false); } catch (e) {}
+  try { const p = await api('/api/prefs'); S.seconds = p.seconds; S.prefMood = p.mood; if (p.mood !== 'auto') S.mood = p.mood; renderSeg(); } catch (e) {}
   const reel = new URLSearchParams(location.search).get('reel');
   if (reel) openDraft(+reel);
 })();
-setLib('draft'); renderSeg(); renderMoods(false); go(1); loadCtx().then(() => setMode('thought'));
+setLib('draft'); renderSeg(); go(1); loadCtx().then(() => setMode('thought'));
 </script>
 </body>
 </html>

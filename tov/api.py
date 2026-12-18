@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Uplo
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, reel, spec
+from . import config, producer, reel, spec
 from .config import Settings
 from .bot import Bot, TgClient, webhook_secret
 from .generate import Writer, anthropic_llm, gemini_llm, groq_llm, make_llm
@@ -80,6 +80,38 @@ class MaterialIn(BaseModel):
 class PrefsIn(BaseModel):
     seconds: int | None = None
     mood: str | None = None  # "" или "auto" = рекомендация из разбора
+    formats: list[str] | None = None
+    tones: dict[str, int] | None = None
+    positioning: str | None = Field(default=None, max_length=600)
+
+
+class CaseIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    body: str = Field(min_length=1, max_length=1500)
+
+
+class DecideIn(BaseModel):
+    text: str = Field(min_length=1)
+    seconds: int = 30
+
+
+class ArgueIn(BaseModel):
+    text: str = Field(min_length=1)
+    seconds: int = 30
+    card: dict
+    instruction: str = Field(min_length=1)
+
+
+class MaterialFromCardIn(BaseModel):
+    text: str = Field(min_length=1)
+    card: dict
+    extra: str = ""
+
+
+class VerdictIn(BaseModel):
+    card: dict
+    verdict: str
+    note: str = ""
 
 
 class RuleIn(BaseModel):
@@ -285,7 +317,11 @@ def create_app(
     @app.get("/api/prefs")
     def get_prefs(uid: int = Depends(current_user)):
         p = store.get_prefs(uid)
-        return {"seconds": int(p.get("seconds", 30)), "mood": p.get("mood", "auto")}
+        cfg = producer.settings_from_prefs(p)
+        return {"seconds": int(p.get("seconds", 30)), "mood": p.get("mood", "auto"),
+                "formats": cfg.formats, "tones": cfg.tones, "positioning": cfg.positioning,
+                "format_catalog": [{"key": k, "title": v[0], "hint": v[1]} for k, v in producer.FORMATS.items()],
+                "tone_titles": producer.TONE_TITLES}
 
     @app.post("/api/prefs")
     def set_prefs(body: PrefsIn, uid: int = Depends(current_user)):
@@ -297,7 +333,72 @@ def create_app(
             if body.mood not in ("", "auto", *spec.MOODS):
                 raise HTTPException(422, "unknown mood")
             store.set_pref(uid, "mood", body.mood or "auto")
+        if body.formats is not None:
+            if any(k not in producer.FORMATS for k in body.formats):
+                raise HTTPException(422, "unknown format")
+            store.set_pref(uid, "formats", ",".join(body.formats) if body.formats else "none")
+        if body.tones is not None:
+            if set(body.tones) != set(producer.TONE_KEYS) or sum(body.tones.values()) != 100 or min(body.tones.values()) < 0:
+                raise HTTPException(422, "tones must have 4 keys and sum to 100")
+            store.set_pref(uid, "tones", producer.tones_to_str(body.tones))
+        if body.positioning is not None:
+            store.set_pref(uid, "positioning", body.positioning.strip())
         return get_prefs(uid)
+
+    @app.get("/api/cases")
+    def list_cases(uid: int = Depends(current_user)):
+        writer.ensure_seed_cases(uid)
+        return {"cases": store.list_cases(uid)}
+
+    @app.post("/api/cases")
+    def add_case(body: CaseIn, uid: int = Depends(current_user)):
+        writer.ensure_seed_cases(uid)
+        return {"id": store.add_case(uid, body.title, body.body)}
+
+    @app.put("/api/cases/{case_id}")
+    def update_case(case_id: int, body: CaseIn, uid: int = Depends(current_user)):
+        if not store.update_case(uid, case_id, body.title, body.body):
+            raise HTTPException(404, "case not found")
+        return {"ok": True}
+
+    @app.delete("/api/cases/{case_id}")
+    def delete_case(case_id: int, uid: int = Depends(current_user)):
+        store.delete_case(uid, case_id)
+        return {"ok": True}
+
+    @app.post("/api/producer/decide")
+    def producer_decide(body: DecideIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        try:
+            return writer.decide(uid, body.text, body.seconds)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+
+    @app.post("/api/producer/argue")
+    def producer_argue(body: ArgueIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        try:
+            card = writer.argue(uid, body.text, body.card, body.instruction, body.seconds)
+        except Exception as exc:
+            raise HTTPException(502, f"model error: {exc}")
+        store.add_decision(uid, body.card, "no", body.instruction)  # возражение тоже вкус: учимся на нём
+        return card
+
+    @app.post("/api/producer/material")
+    def producer_material(body: MaterialFromCardIn, uid: int = Depends(current_user)):
+        """Материал для сборки сценария: диктовка + кейс из банка + ответы на ФАКТ. Слова только его."""
+        cases = store.list_cases(uid)
+        return {"text": producer.material_for(body.text, body.card, cases, body.extra)}
+
+    @app.post("/api/producer/verdict")
+    def producer_verdict(body: VerdictIn, uid: int = Depends(current_user)):
+        try:
+            store.add_decision(uid, body.card, body.verdict, body.note)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return {"ok": True}
 
     @app.get("/api/rules")
     def list_rules(uid: int = Depends(current_user)):
