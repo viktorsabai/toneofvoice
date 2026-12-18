@@ -43,7 +43,7 @@ class Settings:
     llm_provider: str = "anthropic"
     gemini_model: str = "gemini-3.6-flash"
     groq_model: str = "openai/gpt-oss-120b"
-    groq_fallback_model: str = "llama-3.3-70b-versatile"
+    groq_fallback_model: str = "openai/gpt-oss-20b,llama-3.3-70b-versatile,llama-3.1-8b-instant"
     public_url: str = ""
 
 
@@ -78,6 +78,6 @@ def load() -> Settings:
         llm_provider=_provider(),
         gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"),
         groq_model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
-        groq_fallback_model=os.environ.get("GROQ_FALLBACK_MODEL", "llama-3.3-70b-versatile"),
+        groq_fallback_model=os.environ.get("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b,llama-3.3-70b-versatile,llama-3.1-8b-instant"),
         public_url=_public_url(),
     )

@@ -54,3 +54,20 @@ def test_groq_daily_limit_message_is_human():
         assert "Дневной лимит" in str(e) and "14m24s" in str(e)
     else:
         raise AssertionError
+
+
+def test_groq_chain_skips_dead_models():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        b = request.read().decode()
+        name = "a" if '"model":"a"' in b.replace(" ", "") else "b" if '"model":"b"' in b.replace(" ", "") else "c"
+        seen.append(name)
+        if name != "c":
+            return httpx.Response(429, text="requests per day (RPD) try again in 1m")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ок"}}]})
+
+    llm = groq_llm("a", "K", client=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda x: None, fallback_model=["b", "c"])
+    assert llm("s", "u") == "ок" and seen == ["a", "b", "c"]
+    seen.clear()
+    assert llm("s", "u") == "ок" and seen == ["c"]  # мёртвые модели больше не трогаем
