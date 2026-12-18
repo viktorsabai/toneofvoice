@@ -18,7 +18,7 @@
   html,body { height:100%; overflow:hidden; margin:0; background:var(--bg); color:var(--ink);
     font:16px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
   button { font-family:inherit; color:inherit; }
-  .mono { font:500 11px/1.3 ui-monospace,"SF Mono",Menlo,monospace; letter-spacing:.09em; text-transform:uppercase; color:var(--mute); }
+  .mono { font:600 11px/1.3 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; letter-spacing:.09em; text-transform:uppercase; color:var(--mute); }
 
   #app { position:fixed; inset:0; overflow:hidden; overflow:clip; }
   .top { position:absolute; top:0; left:0; right:0; height:calc(52px + var(--top)); padding:var(--top) var(--side) 0; display:flex; align-items:center; justify-content:space-between; z-index:10; background:var(--bg); }
@@ -115,7 +115,7 @@
   .dur input[type=range]::-moz-range-track { height:6px; border-radius:3px; background:var(--soft); }
   .dur input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; border-radius:50%; background:var(--ink); border:3px solid var(--bg); box-shadow:0 1px 4px rgba(0,0,0,.3); margin-top:-11px; }
   .dur input[type=range]::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:var(--ink); border:3px solid var(--bg); box-shadow:0 1px 4px rgba(0,0,0,.3); }
-  .dur-t { display:flex; justify-content:space-between; padding:0 11px; margin-bottom:14px; font:500 11px/1 ui-monospace,Menlo,monospace; color:var(--mute); }
+  .dur-t { display:flex; justify-content:space-between; padding:0 11px; margin-bottom:14px; font:500 11px/1 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; color:var(--mute); }
   .seg { position:relative; display:flex; background:var(--soft); border-radius:12px; padding:3px; margin-top:8px; }
   .seg i { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/var(--n,4)); background:var(--bg); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition:transform .35s var(--ease); }
   .seg button { position:relative; flex:1; border:0; background:none; min-height:44px; font:600 16px inherit; font-family:inherit; color:var(--mute); }
@@ -135,7 +135,7 @@
   .mc { flex:0 0 72%; scroll-snap-align:center; text-align:left; border:1px solid var(--line); border-radius:16px; background:none; color:var(--ink); padding:14px 16px; min-height:112px; font-family:inherit; display:grid; align-content:start; gap:6px; transition:border-color .2s; }
   .mc.on { border:2px solid var(--ink); padding:13px 15px; }
   .mc b { font-size:17px; } .mc span { color:var(--mute); font-size:14px; line-height:1.35; }
-  .mc em { font:600 11px/1 ui-monospace,Menlo,monospace; font-style:normal; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+  .mc em { font:600 11px/1 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; font-style:normal; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
   .dots { display:flex; justify-content:center; gap:6px; margin-top:10px; }
   .dots i { width:6px; height:6px; border-radius:3px; background:var(--line); transition:all .2s; } .dots i.on { width:16px; background:var(--ink); }
   /* настроение блока */
@@ -193,14 +193,13 @@
   @media (prefers-reduced-motion:reduce) { *{ animation-duration:.01s !important; transition-duration:.01s !important; } }
 
   /* агентский стиль: моно, тонкие линии, синий акцент */
-  :root { --acc:#2447ff; }
-  h1 { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:24px; font-weight:600; letter-spacing:-.03em; line-height:1.25; }
+  :root { --acc:var(--ink); }
+  h1 { font-size:28px; font-weight:700; letter-spacing:-.025em; line-height:1.15; }
   .agent { display:flex; align-items:center; gap:8px; }
   .dot { width:8px; height:8px; border-radius:50%; background:var(--acc); box-shadow:0 0 0 0 rgba(36,71,255,.5); animation:pulse 2.2s ease-out infinite; }
   @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(36,71,255,.45); } 70%,100% { box-shadow:0 0 0 8px rgba(36,71,255,0); } }
-  .say { font:500 17px/1.55 ui-monospace,"SF Mono",Menlo,monospace; letter-spacing:-.02em; min-height:5.2em; margin-bottom:4px; white-space:pre-wrap; }
-  .say::before { content:"›"; color:var(--acc); margin-right:8px; font-weight:700; }
-  .say.live::after { content:""; display:inline-block; width:8px; height:1.05em; margin-left:3px; background:var(--acc); vertical-align:-.15em; animation:blink 1s steps(1) infinite; }
+  .say { font:600 22px/1.35 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; letter-spacing:-.02em; min-height:4.2em; margin-bottom:4px; white-space:pre-wrap; text-align:center; }
+  .say.live::after { content:""; display:inline-block; width:3px; height:1em; margin-left:3px; background:var(--ink); vertical-align:-.12em; animation:blink 1s steps(1) infinite; }
   .say .th { color:var(--mute); }
   .stage { min-height:240px; }
   .alt { display:flex; justify-content:center; gap:10px; margin-top:0; }
@@ -210,19 +209,26 @@
   .btn { border-radius:12px; }
   .btn.ic { font-size:0; }
   .btn.ic svg { width:26px; height:26px; }
-  .field textarea { margin-top:10px; font:15px/1.5 ui-monospace,"SF Mono",Menlo,monospace; border-radius:12px; }
+  .field textarea { margin-top:10px; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; border-radius:12px; }
   .field.on { max-height:640px; }
   .seg, .seg i { border-radius:10px; } .seg i { border-radius:8px; }
   .group, .blk, .pt, .card { border-radius:12px; }
-  .rec { background:var(--ink); }
   .dur input[type=range]::-webkit-slider-thumb { background:var(--acc); }
   .dur input[type=range]::-moz-range-thumb { background:var(--acc); }
   .blk-f .ib { width:44px; height:44px; min-height:0; padding:0; }
   .pf { display:flex; gap:8px; align-items:flex-start; } .pf textarea { flex:1; }
-  .pt .ask { font:500 14px/1.45 ui-monospace,Menlo,monospace; color:var(--ink); } .pt .ask::before { content:'› '; color:var(--acc); font-weight:700; }
+  .pt .ask { font:500 14px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; color:var(--ink); } .pt .ask::before { content:'› '; color:var(--acc); font-weight:700; }
   .mic-s { flex:none; width:44px; height:44px; }
   .mic-s.live { background:var(--danger); color:#fff; border-color:var(--danger); }
-  .tabs button { font-family:ui-monospace,"SF Mono",Menlo,monospace; letter-spacing:.02em; font-size:10.5px; }
+  .tabs button { font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; letter-spacing:.02em; font-size:10.5px; }
+  .stage { min-height:220px; }
+  .rec { width:96px; height:96px; background:var(--soft); color:var(--ink); border:1px solid var(--line); }
+  .rec svg { width:34px; height:34px; stroke-width:1.7; }
+  .rec .stop { background:#fff; }
+  .rec.live { background:var(--danger); color:#fff; border-color:var(--danger); }
+  .rec::before, .rec::after { border-color:var(--danger); }
+  .wave { margin-top:18px; height:40px; } .wave i { width:3px; }
+  .dot, .agent { display:none; }
 </style>
 </head>
 <body>
@@ -232,8 +238,7 @@
   </div>
 
   <section class="screen on tabbed" id="s1">
-    <div class="agent"><i class="dot"></i><span class="mono">tov · агент</span></div>
-    <div class="seg" id="modeSeg" style="--n:2;margin:14px auto 22px;max-width:260px"><i></i><button data-m="thought">Из мысли</button><button data-m="idea">Из идеи</button></div>
+    <div class="seg" id="modeSeg" style="--n:2;margin:6px auto 26px;max-width:260px"><i></i><button data-m="thought">Из мысли</button><button data-m="idea">Из идеи</button></div>
     <div class="say" id="say" aria-live="polite"></div>
     <div class="stage">
       <button class="rec" id="rec" aria-label="Записать">
@@ -408,7 +413,7 @@ function setMode(m) {
   $('saveIdea').style.display = m === 'thought' ? '' : 'none';
   setSeg('modeSeg', m === 'idea' ? 1 : 0);
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  S.asked = false; agentGreet();
+  agentGreet();
   updateNext();
 }
 function updateNext() { $('next1').disabled = S.mode === 'idea' ? !$('ideaTopic').value.trim() : !$('thought').value.trim(); }
@@ -455,7 +460,6 @@ $('rec').onclick = async () => {
         const t = S.mode === 'idea' ? $('ideaTopic') : $('thought'); t.value = (t.value ? t.value.trim() + '\n' : '') + text;
         $('field').classList.add('on'); $('status').textContent = '';
         updateNext(); go(1); hap('light');
-        if (S.mode === 'idea' && S.asked) agentSay('Принял. Жми стрелку, собираю каркас.', 300);
       } catch (e) { $('status').textContent = ''; toast('Не распознал: ' + e.message, true); }
     };
     mediaRec.start();
@@ -514,7 +518,7 @@ function agentGreet() {
   const clock = String(h).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0');
   const L = [];
   if (S.mode === 'idea') {
-    L.push('Тема одной фразой. Не хватит фактов — спрошу сам.', 'Кинь тему. Каркас соберу, пробелы уточню голосом.');
+    L.push('Брось идею в двух словах. Остальное напишу сам.', 'Надиктуй основу. Текст для рилса соберу я.');
     if (c.ideas) L.push(`В идеях лежит ${c.ideas}. Дожми хоть одну, пока не протухла.`);
   } else {
     L.push(`${part}, ${clock}. Хватит откладывать — говори, как думаешь.`, 'Соберись, тряпка. Одна кнопка, одна мысль.', 'Мысль сама себя не запишет. Жми и говори.');
@@ -549,8 +553,6 @@ function field(label, text, dim) {
 $('next1').onclick = async () => {
   hap();
   if (S.mode === 'idea') {
-    const t = $('ideaTopic').value.trim();
-    if (!S.asked && t.split(/\s+/).length < 6) { S.asked = true; agentSay('Коротко. Что за случай из жизни стоит за этой темой? Надиктуй один пример.'); return; }
     planIdea(); return;
   }
   const text = $('thought').value.trim(); if (!text) return;
@@ -851,37 +853,14 @@ async function miniMic(btn, onText) {
 S.plan = null;
 async function planIdea() {
   const topic = $('ideaTopic').value.trim(); if (!topic) return;
-  S.origin = 6; $('planTitle').textContent = 'Подбираю…'; $('planFormat').textContent = 'Каркас'; $('planList').innerHTML = ''; $('planSkel').style.display = 'grid'; go(6);
+  $('next1').disabled = true; agentSay('Разбираю идею и собираю текст…', 200);
   try {
     const plan = await api('/api/idea/plan', { method: 'POST', json: { topic, takes: '' } });
-    S.plan = plan.points.map(p => ({ ...p, keep: true, proof: '' }));
-    $('planFormat').textContent = 'Формат · ' + plan.format; $('planTitle').textContent = plan.title || topic; $('planSkel').style.display = 'none'; renderPlan();
-  } catch (e) { $('planSkel').style.display = 'none'; $('planTitle').textContent = 'Не вышло'; toast(e.message, true); }
+    const r = await api('/api/idea/material', { method: 'POST', json: { topic, takes: '', points: plan.points.map(p => ({ claim: p.claim, keep: true, proof: '' })) } });
+    $('thought').value = r.text; S.ideaId = r.idea_id; S.origin = 1; startUnderstand(r.text);
+  } catch (e) { toast(e.message, true); agentGreet(); }
+  updateNext();
 }
-function renderPlan() {
-  const box = $('planList'); box.innerHTML = '';
-  S.plan.forEach(p => {
-    const d = document.createElement('div'); d.className = 'pt' + (p.keep ? '' : ' off');
-    d.innerHTML = '<div class="pt-h"><textarea rows="2" aria-label="Пункт"></textarea><button class="chk" aria-label="Оставить пункт"></button></div><div class="ask"></div><div class="pf"><textarea rows="2" placeholder="ответ" aria-label="Ответ"></textarea><button class="ib mic-s" aria-label="Надиктовать ответ"></button></div>';
-    const [ta, proof] = d.querySelectorAll('textarea'); ta.value = p.claim; proof.value = p.proof;
-    const mic = d.querySelector('.mic-s'); mic.innerHTML = ic('mic');
-    mic.onclick = () => miniMic(mic, txt => { proof.value = (proof.value ? proof.value.trim() + ' ' : '') + txt; p.proof = proof.value; });
-    ta.oninput = () => p.claim = ta.value; proof.oninput = () => p.proof = proof.value;
-    d.querySelector('.ask').textContent = p.ask || '';
-    const chk = d.querySelector('.chk'); chk.className = 'chk' + (p.keep ? ' on' : ''); chk.innerHTML = ICON_CHECK;
-    chk.onclick = () => { p.keep = !p.keep; hap(); renderPlan(); };
-    box.append(d);
-  });
-}
-$('planGo').onclick = async () => {
-  hap('medium'); $('planGo').disabled = true;
-  try {
-    const r = await api('/api/idea/material', { method: 'POST', json: { topic: $('ideaTopic').value.trim(), takes: '', points: S.plan.map(({ claim, keep, proof }) => ({ claim, keep, proof })) } });
-    $('thought').value = r.text; S.ideaId = r.idea_id; $('field').classList.add('on'); startUnderstand(r.text);
-  } catch (e) { toast(e.message, true); }
-  $('planGo').disabled = false;
-};
-
 /* ---------- старт ---------- */
 (async () => {
   try { const p = await api('/api/prefs'); S.seconds = p.seconds; S.prefMood = p.mood; if (p.mood !== 'auto') S.mood = p.mood; renderSeg(); renderMoods(false); } catch (e) {}
