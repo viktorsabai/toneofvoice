@@ -289,6 +289,31 @@ def block_words(seconds: int, wps: float) -> dict[str, int]:
     return {key: max(6, round(total * share)) for key, _, share in BLOCKS}
 
 
+MIN_SHARE = 0.7  # вариант короче 70% бюджета блока считается недобором
+
+
+def wc(text: str) -> int:
+    return len(text.split())
+
+
+def short_blocks(parsed: dict[str, list[dict]], words: dict[str, int], need: list[str]) -> dict[str, int]:
+    """Блоки, где ни один вариант не дотянул до 70% бюджета: {ключ: слов у лучшего варианта}."""
+    out = {}
+    for k in need:
+        best = max((wc(v["text"]) for v in parsed.get(k, [])), default=0)
+        if best < words[k] * MIN_SHARE:
+            out[k] = best
+    return out
+
+
+def shortfall_message(short: dict[str, int], words: dict[str, int]) -> str:
+    titles = {k: t for k, t, _ in BLOCKS}
+    parts = ", ".join(f"{titles[k]}: вышло {n}, нужно от {words[k]}" for k, n in short.items())
+    return ("ПРОШЛАЯ ПОПЫТКА БЫЛА СЛИШКОМ КОРОТКОЙ. " + parts + ". Перепиши эти блоки подробнее: каждый вариант "
+            "минимум 2-4 предложения, больше деталей, шагов и примеров из диктовки, его слова дословно. "
+            "Ничего не выдумывай: где не хватает факта, оставь [ФАКТ: что именно]. Верни все блоки заново в том же формате.")
+
+
 def build_blocks_system(spec_dir: Path, own_phrases=None, foreign_phrases=None) -> str:
     parts = [_read(spec_dir, "voice.md"), _read(spec_dir, "dopamine.md"), _read(spec_dir, "blocks.md"), _read(spec_dir, "bans.md")]
     refs = spec_dir / "refs.md"
@@ -310,7 +335,10 @@ def build_blocks_message(
     words = block_words(seconds, wps)
     keys = [only] if only else list(BLOCK_KEYS)
     lines = [f"Длина ролика: {seconds} секунд."]
-    lines.append("Объём блоков в словах: " + ", ".join(f"{t} около {words[k]}" for k, t, _ in BLOCKS if k in keys) + ".")
+    lines.append("Объём блоков в словах (это минимум, не потолок, короче нельзя): "
+                 + ", ".join(f"{t} от {words[k]} до {round(words[k] * 1.2)}" for k, t, _ in BLOCKS if k in keys)
+                 + ". Каждый вариант должен реально набрать этот объём: считай слова. Если объём больше одного предложения, "
+                   "пиши несколько предложений и раскрывай детали, шаги и примеры из диктовки.")
     if only:
         title = next(t for k, t, _ in BLOCKS if k == only)
         lines.append(f"Нужны только варианты блока {title} (три штуки). Остальные блоки уже выбраны, продолжай их, не повторяя:")

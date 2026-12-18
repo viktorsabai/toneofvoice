@@ -411,3 +411,26 @@ def test_mood_in_prompt_and_api():
     assert client.get("/api/marks", headers=H()).json()["own"] == ["чирикаю"]
     client.post("/api/marks/delete", headers=H(), json={"phrase": "чирикаю"})
     assert client.get("/api/marks", headers=H()).json()["own"] == []
+
+
+def test_short_blocks_are_retried_and_flagged():
+    calls = []
+
+    def llm(system, user):
+        if system.startswith("Ты редактор-помощник"):
+            return ANALYSIS_FULL
+        calls.append(user)
+        long = len(calls) > 1 and "СЛИШКОМ КОРОТКОЙ" in user
+        word = " слово" * (70 if long else 2)
+        return "\n".join(f"{t} {i} (подача): Я{word}." for t in ("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА") for i in (1, 2, 3))
+
+    w = Writer(llm, make_settings(), Store(":memory:"))
+    res = w.blocks(1, "диктовка", 45)
+    assert len(calls) == 2 and "СЛИШКОМ КОРОТКОЙ" in calls[1]
+    assert "минимум" in calls[0] and "от 15 до 18" in calls[0]  # хук 45 с = 121 слово * 0.12
+    assert res["target_words"] > 100 and res["actual_seconds"] > 30
+
+    # модель упорно коротка: берём лучшее и честно помечаем
+    w2 = Writer(lambda s, u: ANALYSIS_FULL if s.startswith("Ты редактор-помощник") else _blocks_reply(), make_settings(), Store(":memory:"))
+    res2 = w2.blocks(1, "диктовка", 60)
+    assert res2["short"] is True and res2["actual_seconds"] < 60

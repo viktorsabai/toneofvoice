@@ -407,7 +407,8 @@ function chosenMap(except) {
 function assembled() { return S.blocks.map(b => b.variants[b.idx] && b.variants[b.idx].text).filter(Boolean).join('\n'); }
 function updateMeta() {
   const n = assembled().trim().split(/\s+/).filter(Boolean).length;
-  $('reelMeta').textContent = n + ' слов · ' + Math.round(n / WPS) + ' с';
+  const sec = Math.round(n / WPS);
+  $('reelMeta').textContent = n + ' слов · ' + sec + ' с из ' + S.seconds + (sec < S.seconds * 0.8 ? ' · не добрал' : '');
 }
 function renderBlocks() {
   const box = $('blocks'); box.innerHTML = '';

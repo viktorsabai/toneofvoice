@@ -258,18 +258,30 @@ class Writer:
         pairs = spec.corrections_from(analysis)
         return spec.apply_corrections(raw_thought, pairs), analysis, pairs
 
-    def _ask_blocks(self, system: str, user: str, need: list[str]) -> dict[str, list[dict]]:
-        last: dict[str, list[dict]] = {}
-        for _ in range(2):  # один повтор, если модель пропустила блок
-            parsed = spec.parse_blocks(self.llm(system, user))
+    def _ask_blocks(
+        self, system: str, user: str, need: list[str], words: dict[str, int] | None = None
+    ) -> dict[str, list[dict]]:
+        """Спрашивает модель и проверяет объём: короткие блоки перезапрашиваются (до трёх попыток всего)."""
+        best: dict[str, list[dict]] | None = None
+        best_gap = None
+        prompt = user
+        for attempt in range(3):
+            parsed = spec.parse_blocks(self.llm(system, prompt))
             for key in need:
                 good = [v for v in parsed[key] if not spec.variant_problems(v["text"])]
                 parsed[key] = good or parsed[key]
-            last = parsed
-            if all(parsed[k] for k in need):
-                return parsed
-        missing = [k for k in need if not last.get(k)]
-        raise RuntimeError("модель не вернула варианты для блоков: " + ", ".join(missing))
+            if not all(parsed[k] for k in need):
+                continue
+            short = spec.short_blocks(parsed, words, need) if words else {}
+            gap = sum(words[k] - n for k, n in short.items()) if words else 0
+            if best is None or gap < best_gap:
+                best, best_gap = parsed, gap
+            if not short:
+                break
+            prompt = user + "\n\n" + spec.shortfall_message(short, words)
+        if best is None:
+            raise RuntimeError("модель не вернула варианты для всех блоков")
+        return best
 
     def blocks(self, user_id: int, raw_thought: str, seconds: int, mood: str | None = None) -> dict:
         cleaned, analysis, pairs = self._prepare(user_id, raw_thought)
@@ -277,15 +289,20 @@ class Writer:
         if mood not in spec.MOODS:  # не выбрано: берём рекомендацию из разбора
             mood = spec.MODE_TO_MOOD.get(parse_understood(analysis or "").mode, "friend") if analysis else "friend"
         user = spec.build_blocks_message(cleaned, seconds, wps, analysis, mood=mood)
-        parsed = self._ask_blocks(self._blocks_system(user_id), user, list(spec.BLOCK_KEYS))
         words = spec.block_words(seconds, wps)
+        parsed = self._ask_blocks(self._blocks_system(user_id), user, list(spec.BLOCK_KEYS), words)
         out, t = [], 0.0
         for key, title, share in spec.BLOCKS:
             start, t = t, t + seconds * share
             out.append({"key": key, "title": title.capitalize(), "from": round(start), "to": round(t),
                         "words": words[key], "mood": mood, "variants": parsed[key][:3]})
+        got = sum(spec.wc(b["variants"][0]["text"]) for b in out if b["variants"])
+        target = sum(words.values())
         return {
             "mood": mood,
+            "target_words": target,
+            "actual_seconds": round(got / wps),
+            "short": got < target * 0.8,
             "blocks": out,
             "corrections": [{"from": a, "to": b} for a, b in pairs],
             "thesis": spec.grab_label(analysis or "", "ТЕЗИС"),
@@ -311,7 +328,8 @@ class Writer:
             cleaned, seconds, self.settings.words_per_second, analysis,
             only=key, chosen=chosen, avoid=avoid, feedback=feedback, mood=mood,
         )
-        return self._ask_blocks(self._blocks_system(user_id), user, [key])[key][:3]
+        words = spec.block_words(seconds, self.settings.words_per_second)
+        return self._ask_blocks(self._blocks_system(user_id), user, [key], words)[key][:3]
 
     def stitch(self, user_id: int, chosen: dict[str, str], locked: list[str] | None = None) -> str:
         plain = spec.assemble(chosen)
