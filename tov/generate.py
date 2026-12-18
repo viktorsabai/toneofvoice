@@ -81,7 +81,41 @@ def gemini_llm(model: str, api_key: str | None = None, max_tokens: int = 2000,
     return call
 
 
+def groq_llm(model: str, api_key: str, base_url: str = "https://api.groq.com/openai/v1",
+             max_tokens: int = 2000, client=None) -> LLM:
+    """Текст через Groq (OpenAI-совместимый chat/completions). Тот же ключ, что и для распознавания речи."""
+    import httpx
+
+    http = client or httpx.Client(timeout=120)
+    url = base_url.rstrip("/") + "/chat/completions"
+
+    def call(system: str, user: str) -> str:
+        resp = http.post(
+            url,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                "max_completion_tokens": max_tokens,
+                "reasoning_effort": "low",
+            },
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Groq {resp.status_code}: {resp.text[:300]}")
+        try:
+            return resp.json()["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError):
+            raise RuntimeError(f"Groq вернул пустой ответ: {resp.text[:300]}")
+
+    return call
+
+
 def make_llm(settings: Settings) -> LLM:
+    if settings.llm_provider == "groq":
+        return groq_llm(settings.groq_model, settings.stt_api_key, settings.stt_base_url)
     if settings.llm_provider == "gemini":
         return gemini_llm(settings.gemini_model)
     return anthropic_llm(settings.anthropic_model)

@@ -33,14 +33,19 @@ class Settings:
     turso_token: str = ""
     llm_provider: str = "anthropic"
     gemini_model: str = "gemini-3.6-flash"
+    groq_model: str = "openai/gpt-oss-120b"
 
 
 def _provider() -> str:
     forced = os.environ.get("LLM_PROVIDER", "").strip().lower()
-    if forced in ("anthropic", "gemini"):
+    if forced in ("anthropic", "gemini", "groq"):
         return forced
-    if os.environ.get("GEMINI_API_KEY") and not os.environ.get("ANTHROPIC_API_KEY"):
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    if os.environ.get("GEMINI_API_KEY"):
         return "gemini"
+    if os.environ.get("STT_API_KEY"):
+        return "groq"  # один ключ Groq и на распознавание речи, и на текст
     return "anthropic"
 
 
@@ -61,4 +66,5 @@ def load() -> Settings:
         turso_token=os.environ.get("TURSO_AUTH_TOKEN", "").strip(),
         llm_provider=_provider(),
         gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"),
+        groq_model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
     )
