@@ -49,8 +49,8 @@ def target(seconds: int, wps: float) -> tuple[int, int]:
 def build_message(text: str, seconds: int, wps: float) -> str:
     lo, hi = target(seconds, wps)
     return (f"ДИКТОВКА ВИКТОРА (сырая речь):\n{text.strip()}\n\n"
-            f"ДЛИНА: рилс на {seconds} секунд, это {lo}–{hi} слов. Выдержи объём: если материала мало, "
-            "развивай его мысль (почему, контраст, следствие), но не добавляй новых фактов.")
+            f"ДЛИНА: рилс на {seconds} секунд, это {lo}–{hi} слов. Если материала мало, текст получается короче, "
+            "воду и новые мысли не добавляй. Сначала найди угол ([УГОЛ]), потом пиши текст.")
 
 
 def build_revise(text: str, draft: str, instruction: str, seconds: int, wps: float, locked: list[str] | None = None) -> str:
@@ -69,6 +69,7 @@ RESIZE = "Перепиши под новую длину"
 
 ROLES = ("ХУК", "СУТЬ", "ПОВОРОТ", "ТОЧКА")
 ROLE_TITLES = {"ХУК": "Хук", "СУТЬ": "Суть", "ПОВОРОТ": "Поворот", "ТОЧКА": "Точка"}
+_ANGLE = re.compile(r"^[\s>*_`#]*(?:\[\s*УГОЛ\s*\]|УГОЛ\s*:)", re.IGNORECASE)
 _TAG = re.compile(r"^[\s>*_`#]*(?:\[\s*(ХУК|СУТЬ|ПОВОРОТ|ТОЧКА)\s*\]|(ХУК|СУТЬ|ПОВОРОТ|ТОЧКА)\s*:)\s*[:\-–—]?\s*", re.IGNORECASE)
 
 
@@ -76,6 +77,8 @@ def parse(raw: str) -> tuple[list[str], list[str | None]]:
     """Строки текста без кавычек и маркеров плюс роли, которые модель пометила тегами [ХУК]/[СУТЬ]/…"""
     lines, roles = [], []
     for ln in raw.replace("\r", "").split("\n"):
+        if _ANGLE.match(ln):  # служебная пометка про угол, вслух не читается
+            continue
         role = None
         m = _TAG.match(ln)
         if m:

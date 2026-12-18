@@ -136,3 +136,12 @@ def test_pompous_words_not_in_source_are_flagged():
     assert not any("книжные" in p for p in scr.problems(ok, src))
     # слово из его собственной диктовки ругать нельзя
     assert not any("книжные" in p for p in scr.problems("[СУТЬ] Мне нужна итерация.", "нужна итерация"))
+
+
+def test_angle_note_is_not_part_of_text():
+    raw = "[УГОЛ] боль: не могу собрать мысль в план\n[ХУК] Я не могу снимать по сценарию.\n[СУТЬ] В голове каша.\n[ТОЧКА] Я собрал себе продюсера."
+    lines, roles = scr.parse(raw)
+    assert lines == ["Я не могу снимать по сценарию.", "В голове каша.", "Я собрал себе продюсера."]
+    assert roles == ["ХУК", "СУТЬ", "ТОЧКА"]
+    assert scr.clean("УГОЛ: x\nТекст.") == "Текст."
+    assert scr.parse("Угол зрения у меня другой.")[0] == ["Угол зрения у меня другой."]
