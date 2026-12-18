@@ -2,11 +2,301 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tone of voice</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --blue:#1f4bff; --ink:#0b0b0b; --line:#e3e3e3; --soft:#f5f6f8; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:#fff; }
+  .mono { font-family: ui-monospace,"SF Mono",Menlo,monospace; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#6b6b6b; }
+  header { display:flex; gap:6px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; z-index:5; }
+  header button { flex:1; padding:8px 0; border:0; background:none; font:inherit; font-size:13px; color:#6b6b6b; border-bottom:2px solid transparent; }
+  header button.on { color:var(--ink); border-color:var(--ink); }
+  main { padding:16px; max-width:640px; margin:0 auto; padding-bottom:80px; }
+  section { display:none; } section.on { display:block; }
+  h2 { font-size:22px; margin:8px 0 14px; }
+  textarea, input[type=text] { width:100%; border:1px solid var(--line); border-radius:10px; padding:12px; font:inherit; background:#fff; }
+  textarea { min-height:180px; resize:vertical; }
+  .row { display:flex; gap:8px; margin:12px 0; flex-wrap:wrap; }
+  button.b { border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:10px; padding:12px 14px; font:inherit; font-size:15px; }
+  button.b.main { background:var(--blue); border-color:var(--blue); color:#fff; flex:1; }
+  button.b.rec { background:#d11; border-color:#d11; color:#fff; }
+  button.b:disabled { opacity:.45; }
+  .opt { display:flex; gap:10px; align-items:flex-start; padding:12px; border:1px solid var(--line); border-radius:10px; margin:8px 0; }
+  .opt.on { border-color:var(--blue); background:#f2f5ff; }
+  .opt input { margin-top:4px; }
+  .recommend { color:var(--blue); font-size:12px; }
+  .card { background:var(--soft); border-radius:12px; padding:14px; margin:10px 0; }
+  .text { font-size:18px; line-height:1.5; white-space:pre-wrap; padding:14px; border:1px solid var(--ink); border-radius:12px; user-select:text; -webkit-user-select:text; }
+  .fact { background:#fff3b0; border-radius:4px; padding:0 2px; }
+  .idea { padding:12px 0; border-bottom:1px solid var(--line); }
+  .idea b { display:block; }
+  .err { color:#c00; font-size:14px; margin:8px 0; white-space:pre-wrap; }
+  .hint { color:#6b6b6b; font-size:13px; }
+</style>
 </head>
-<body style="font-family: system-ui, sans-serif; padding: 32px">
-<h1>Tone of voice</h1>
-<p>Здесь будет мини-ап. API работает: <a href="/api/health">/api/health</a>.</p>
+<body>
+<header>
+  <button data-tab="new" class="on">Мысль</button>
+  <button data-tab="check">Сверка</button>
+  <button data-tab="result">Текст</button>
+  <button data-tab="ideas">Идеи</button>
+</header>
+<main>
+
+<section id="new" class="on">
+  <div class="mono">Новая мысль</div>
+  <h2>Наговори или напиши</h2>
+  <textarea id="thought" placeholder="Сырая речь, как есть. Бот ничего не придумывает за тебя."></textarea>
+  <div class="row">
+    <button class="b" id="recBtn">● Записать голос</button>
+    <button class="b" id="saveIdea">В идеи</button>
+  </div>
+  <div class="hint" id="recHint"></div>
+  <div class="row"><button class="b main" id="toCheck">Дальше</button></div>
+  <div class="err" id="newErr"></div>
+</section>
+
+<section id="check">
+  <div class="mono">Сверка</div>
+  <h2>Понял так</h2>
+  <div class="card" id="summary">Сначала введи мысль на первом экране.</div>
+  <div class="mono" style="margin-top:14px">Режим</div>
+  <div id="modes"></div>
+  <div class="mono" style="margin-top:14px">Длина</div>
+  <div class="row" id="durs"></div>
+  <div class="row"><button class="b main" id="gen">Написать текст</button></div>
+  <div class="err" id="checkErr"></div>
+</section>
+
+<section id="result">
+  <div class="mono" id="resMeta">Текст</div>
+  <h2>Результат</h2>
+  <div id="resBody" class="hint">Пока нет текста.</div>
+  <div id="resActions" style="display:none">
+    <div class="card"><span class="mono">Почему так</span><div id="why"></div></div>
+    <div class="hint">Выдели фразу в тексте и отметь, чьё это.</div>
+    <div class="row">
+      <button class="b" id="markOwn">Моё</button>
+      <button class="b" id="markForeign">Чужое</button>
+    </div>
+    <div class="row">
+      <button class="b main" id="approve">Забираю</button>
+      <button class="b" id="again">Новая версия</button>
+    </div>
+    <div class="row">
+      <input type="text" id="fixText" placeholder="Что поправить, своими словами">
+    </div>
+    <div class="row">
+      <button class="b" id="fix">Поправить</button>
+      <button class="b" id="otherMode">Другой режим</button>
+    </div>
+  </div>
+  <div class="err" id="resErr"></div>
+</section>
+
+<section id="ideas">
+  <div class="mono">Банк идей</div>
+  <h2>Идеи</h2>
+  <div id="ideaList" class="hint">Загрузка…</div>
+</section>
+
+</main>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const MODES = [
+  ['a', 'А · Экспертный', 'тезис, пары «утверждение + пруф», вердикт'],
+  ['b', 'Б · Сухая ирония', 'ситуация, аналогия, абсурд, мысль'],
+  ['g', 'Г · Другу за столом', 'ситуация, признание, поворот, что сделал, итог'],
+];
+const DURS = [15, 30, 45];
+const state = { mode: 'g', seconds: 30, recommended: null, ideaId: null, textId: null, shown: [], seen: [] };
+const $ = id => document.getElementById(id);
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {}, { 'X-Tg-Init-Data': tg ? tg.initData : '' });
+  if (opts.json) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(opts.json); }
+  const r = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body });
+  if (!r.ok) {
+    let msg = r.status + '';
+    try { const j = await r.json(); msg += ' ' + (j.detail || JSON.stringify(j)); } catch (e) {}
+    if (r.status === 401 || r.status === 403) msg += '\nОткрой приложение из Telegram, из своего аккаунта.';
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+function show(tab) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === tab));
+  document.querySelectorAll('header button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'ideas') loadIdeas();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('header button').forEach(b => b.onclick = () => show(b.dataset.tab));
+
+function busy(btn, on, label) {
+  if (on) { btn.dataset.l = btn.textContent; btn.textContent = label || '…'; btn.disabled = true; }
+  else { btn.textContent = btn.dataset.l || btn.textContent; btn.disabled = false; }
+}
+
+/* ---------- голос ---------- */
+let rec = null, chunks = [];
+$('recBtn').onclick = async () => {
+  const btn = $('recBtn');
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  $('newErr').textContent = '';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
+    const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+    chunks = [];
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      btn.classList.remove('rec'); btn.textContent = '● Записать голос';
+      const type = rec.mimeType || mime || 'audio/webm';
+      const blob = new Blob(chunks, { type });
+      const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+      const fd = new FormData(); fd.append('file', blob, 'voice.' + ext);
+      $('recHint').textContent = 'Распознаю…';
+      try {
+        const { text } = await api('/api/voice', { method: 'POST', body: fd });
+        const t = $('thought'); t.value = (t.value ? t.value.trim() + '\n' : '') + text;
+        $('recHint').textContent = 'Готово. Можно поправить текст руками.';
+      } catch (e) { $('recHint').textContent = ''; $('newErr').textContent = 'Не распознал: ' + e.message; }
+    };
+    rec.start();
+    btn.classList.add('rec'); btn.textContent = '■ Стоп';
+    $('recHint').textContent = 'Говори. Нажми «Стоп», когда закончишь.';
+  } catch (e) {
+    $('newErr').textContent = 'Нет доступа к микрофону: ' + e.message + '\nМожно надиктовать голосом через клавиатуру телефона прямо в поле.';
+  }
+};
+
+$('saveIdea').onclick = async () => {
+  const text = $('thought').value.trim();
+  if (!text) return;
+  try {
+    const title = text.split(/\s+/).slice(0, 7).join(' ');
+    const r = await api('/api/ideas', { method: 'POST', json: { title, raw_text: text } });
+    state.ideaId = r.id; $('recHint').textContent = 'Сохранено в идеи.';
+  } catch (e) { $('newErr').textContent = e.message; }
+};
+
+/* ---------- сверка ---------- */
+function renderChoices() {
+  $('modes').innerHTML = MODES.map(([k, name, sk]) =>
+    `<label class="opt ${state.mode === k ? 'on' : ''}"><input type="radio" name="m" value="${k}" ${state.mode === k ? 'checked' : ''}>
+     <div><b>${name}</b> ${state.recommended === k ? '<span class="recommend">рекомендую</span>' : ''}<div class="hint">${sk}</div></div></label>`).join('');
+  document.querySelectorAll('input[name=m]').forEach(i => i.onchange = () => { state.mode = i.value; renderChoices(); });
+  $('durs').innerHTML = DURS.map(d => `<button class="b ${state.seconds === d ? 'main' : ''}" data-d="${d}">${d} с</button>`).join('');
+  document.querySelectorAll('#durs button').forEach(b => b.onclick = () => { state.seconds = +b.dataset.d; renderChoices(); });
+}
+
+$('toCheck').onclick = async () => {
+  const text = $('thought').value.trim();
+  if (!text) { $('newErr').textContent = 'Сначала мысль.'; return; }
+  $('newErr').textContent = '';
+  const btn = $('toCheck'); busy(btn, true, 'Сверяю…');
+  try {
+    const u = await api('/api/understand', { method: 'POST', json: { text } });
+    $('summary').innerHTML = '';
+    const p = document.createElement('div'); p.textContent = u.summary;
+    const r = document.createElement('div'); r.className = 'hint'; r.style.marginTop = '8px'; r.textContent = u.reason || '';
+    $('summary').append(p, r);
+    if (['a', 'b', 'g'].includes(u.mode)) { state.recommended = u.mode; state.mode = u.mode; }
+    state.seen = []; state.shown = [];
+    renderChoices(); show('check');
+  } catch (e) { $('newErr').textContent = e.message; }
+  busy(btn, false);
+};
+
+/* ---------- результат ---------- */
+function renderResult(r) {
+  state.textId = r.id; state.seen.push(r.id);
+  const box = $('resBody'); box.className = 'text'; box.innerHTML = '';
+  const parts = r.text.split(/(\[ФАКТ:[^\]]*\])/g);
+  parts.forEach(p => {
+    if (/^\[ФАКТ:/.test(p)) { const s = document.createElement('span'); s.className = 'fact'; s.textContent = p; box.append(s); }
+    else box.append(document.createTextNode(p));
+  });
+  $('why').textContent = r.why || '';
+  $('resActions').style.display = 'block';
+  const name = (MODES.find(m => m[0] === state.mode) || [])[1] || '';
+  $('resMeta').textContent = `${name} · ${state.seconds} с · ${r.text.trim().split(/\s+/).length} слов` + (r.missing_facts && r.missing_facts.length ? ' · нужны факты' : '');
+  show('result');
+}
+
+async function generate(btn) {
+  $('resErr').textContent = ''; $('checkErr').textContent = '';
+  busy(btn, true, 'Пишу…');
+  try {
+    const r = await api('/api/generate', { method: 'POST', json: {
+      text: $('thought').value.trim(), mode: state.mode, seconds: state.seconds,
+      idea_id: state.ideaId, avoid_text_ids: state.seen } });
+    renderResult(r);
+  } catch (e) { (btn.id === 'gen' ? $('checkErr') : $('resErr')).textContent = e.message; }
+  busy(btn, false);
+}
+$('gen').onclick = () => { state.seen = []; generate($('gen')); };
+$('again').onclick = () => generate($('again'));
+$('otherMode').onclick = () => show('check');
+
+$('fix').onclick = async () => {
+  const instruction = $('fixText').value.trim();
+  if (!instruction || !state.textId) return;
+  const btn = $('fix'); busy(btn, true, 'Правлю…'); $('resErr').textContent = '';
+  try {
+    const r = await api(`/api/texts/${state.textId}/revise`, { method: 'POST', json: { instruction } });
+    $('fixText').value = ''; renderResult(r);
+  } catch (e) { $('resErr').textContent = e.message; }
+  busy(btn, false);
+};
+
+$('approve').onclick = async () => {
+  try { await api(`/api/texts/${state.textId}/approve`, { method: 'POST' });
+    const t = $('resBody').innerText;
+    if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {});
+    $('resErr').style.color = '#080'; $('resErr').textContent = 'Забрано. Текст скопирован.';
+    setTimeout(() => { $('resErr').style.color = ''; $('resErr').textContent = ''; }, 3000);
+  } catch (e) { $('resErr').textContent = e.message; }
+};
+
+async function mark(kind) {
+  const sel = String(window.getSelection()).trim();
+  if (!sel) { $('resErr').textContent = 'Сначала выдели фразу в тексте.'; return; }
+  try { await api('/api/marks', { method: 'POST', json: { phrase: sel, kind } });
+    $('resErr').style.color = '#080'; $('resErr').textContent = `Отмечено как «${kind === 'own' ? 'моё' : 'чужое'}».`;
+    setTimeout(() => { $('resErr').style.color = ''; $('resErr').textContent = ''; }, 2500);
+  } catch (e) { $('resErr').textContent = e.message; }
+}
+$('markOwn').onclick = () => mark('own');
+$('markForeign').onclick = () => mark('foreign');
+
+/* ---------- идеи ---------- */
+async function loadIdeas() {
+  const box = $('ideaList');
+  try {
+    const { ideas } = await api('/api/ideas');
+    if (!ideas.length) { box.textContent = 'Пока пусто. На первом экране нажми «В идеи».'; return; }
+    box.className = ''; box.innerHTML = '';
+    ideas.forEach(i => {
+      const d = document.createElement('div'); d.className = 'idea';
+      const b = document.createElement('b'); b.textContent = i.title;
+      const p = document.createElement('div'); p.className = 'hint'; p.textContent = (i.raw_text || '').slice(0, 120);
+      const btn = document.createElement('button'); btn.className = 'b'; btn.style.marginTop = '8px'; btn.textContent = 'Взять в работу';
+      btn.onclick = () => { $('thought').value = i.raw_text; state.ideaId = i.id; show('new'); };
+      d.append(b, p, btn); box.append(d);
+    });
+  } catch (e) { box.className = 'err'; box.textContent = e.message; }
+}
+
+renderChoices();
+</script>
 </body>
 </html>
