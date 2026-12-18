@@ -247,7 +247,16 @@ class Writer:
             self.settings.spec_dir,
             own_phrases=self.store.list_marks(user_id, "own"),
             foreign_phrases=self.store.list_marks(user_id, "foreign"),
+            rules=[r["body"] for r in self.store.list_rules(user_id)],
+            refs=[r["body"] for r in self.store.list_refs(user_id, 4)],
         )
+
+    def plan_idea(self, user_id: int, topic: str, takes: str = "", fmt: str | None = None) -> dict:
+        raw = self.llm(spec.PLAN_PROMPT, spec.build_plan_message(topic, takes, fmt))
+        plan = spec.parse_plan(raw)
+        if len(plan["points"]) < 2:
+            raise RuntimeError("модель не предложила пункты, попробуй переформулировать тему")
+        return plan
 
     def _prepare(self, user_id: int, raw_thought: str) -> tuple[str, str | None, list[tuple[str, str]]]:
         """Разбор диктовки плюс исправление ошибок распознавания кодом, а не надеждой на модель."""

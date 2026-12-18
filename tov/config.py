@@ -17,6 +17,15 @@ def _ids(raw: str) -> frozenset[int]:
     return frozenset(out)
 
 
+def _public_url() -> str:
+    """Адрес приложения для кнопки «Открыть в приложении»: PUBLIC_URL, иначе боевой домен Vercel."""
+    explicit = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    prod = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+    return f"https://{prod}" if prod else ""
+
+
 @dataclass(frozen=True)
 class Settings:
     anthropic_model: str
@@ -34,6 +43,7 @@ class Settings:
     llm_provider: str = "anthropic"
     gemini_model: str = "gemini-3.6-flash"
     groq_model: str = "openai/gpt-oss-120b"
+    public_url: str = ""
 
 
 def _provider() -> str:
@@ -67,4 +77,5 @@ def load() -> Settings:
         llm_provider=_provider(),
         gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"),
         groq_model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
+        public_url=_public_url(),
     )

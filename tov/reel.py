@@ -7,7 +7,7 @@ from . import spec
 def new_state(result: dict) -> dict:
     """Из ответа Writer.blocks: у каждого блока выбран первый вариант, замков нет."""
     blocks = [{**b, "idx": 0, "locked": False} for b in result["blocks"]]
-    return {"blocks": blocks, "corrections": result.get("corrections", []), "thesis": result.get("thesis", "")}
+    return {"blocks": blocks, "sel": "hook", "corrections": result.get("corrections", []), "thesis": result.get("thesis", "")}
 
 
 def block(state: dict, key: str) -> dict:
