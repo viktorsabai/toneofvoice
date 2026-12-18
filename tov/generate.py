@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import spec
+from . import producer, spec
 from .config import Settings
 from .store import Store
 
@@ -374,3 +374,42 @@ class Writer:
         system = self._system(user_id, text_row["mode"])
         user = spec.build_revise_message(text_row["body"], instruction)
         return parse_output(self.llm(system, user))
+
+    # --- продюсер: решение по мысли, спор, память ---
+    def _producer_ctx(self, user_id: int) -> tuple[str, list[dict], list[str]]:
+        self.ensure_seed_cases(user_id)
+        cases = self.store.list_cases(user_id)
+        cfg = producer.settings_from_prefs(self.store.get_prefs(user_id))
+        ctx = producer.context_block(
+            cases=cases,
+            rules=[r["body"] for r in self.store.list_rules(user_id)],
+            refs=[r["body"] for r in self.store.list_refs(user_id, 3)],
+            decisions=self.store.recent_decisions(user_id),
+            cfg=cfg,
+            own=self.store.list_marks(user_id, "own"),
+            foreign=self.store.list_marks(user_id, "foreign"),
+        )
+        return ctx, cases, cfg.formats
+
+    def ensure_seed_cases(self, user_id: int) -> None:
+        prefs = self.store.get_prefs(user_id)
+        if prefs.get("cases_seeded") or self.store.list_cases(user_id):
+            return
+        for title, body in producer.SEED_CASES:
+            self.store.add_case(user_id, title, body)
+        self.store.set_pref(user_id, "cases_seeded", "1")
+
+    def decide(self, user_id: int, text: str, seconds: int) -> dict:
+        ctx, cases, enabled = self._producer_ctx(user_id)
+        system = producer.system_prompt(self.settings.spec_dir)
+        raw = self.llm(system, producer.build_decide_message(text, ctx, seconds))
+        card = producer.parse_card(raw, cases=cases, enabled=enabled, seconds=seconds)
+        if card["mode"] != "разговор" and not card["hook"] and not card["thought"]:
+            raise RuntimeError("продюсер не дал решения, попробуй сказать иначе")
+        return card
+
+    def argue(self, user_id: int, text: str, card: dict, instruction: str, seconds: int) -> dict:
+        ctx, cases, enabled = self._producer_ctx(user_id)
+        system = producer.system_prompt(self.settings.spec_dir)
+        raw = self.llm(system, producer.build_argue_message(text, ctx, card, instruction, seconds))
+        return producer.parse_card(raw, cases=cases, enabled=enabled, seconds=seconds)
