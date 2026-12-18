@@ -227,18 +227,16 @@
   .script p.h { font-size:25px; line-height:1.25; font-weight:700; letter-spacing:-.02em; margin-bottom:16px; }
   .script p { position:relative; cursor:pointer; border-radius:10px; padding:2px 34px 2px 8px; margin-left:-8px; margin-right:-8px; transition:background .2s; }
   .script p.lk { background:var(--soft); }
-  .script p.cur { box-shadow:inset 0 0 0 1.5px var(--ink); }
+  .script p.cur { box-shadow:inset 0 0 0 1.5px var(--ink); padding-top:6px; padding-bottom:6px; }
   .script p .rl { display:block; font-size:10px; margin:0 0 1px; opacity:.55; }
   .ltb { display:flex; gap:8px; margin:-4px 0 14px; }
   .ltb .ib { width:44px; height:40px; } .ltb .ib svg { width:20px; height:20px; } .ltb .ib.on { background:var(--ink); color:var(--bg); }
   .script p .lki { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:18px; height:18px; opacity:0; transition:opacity .2s; }
   .script p.lk .lki { opacity:.85; }
   @keyframes line { from { opacity:0; transform:translateY(8px); filter:blur(4px); } to { opacity:1; transform:none; filter:none; } }
-  .script.fresh p { animation:line .55s var(--ease) both; }
   .lkhint { font-size:13px; color:var(--mute); margin:2px 0 0; }
   .quick { display:flex; gap:8px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:12px calc(var(--side) * -1) 0; padding:0 var(--side); }
   .quick::-webkit-scrollbar { display:none; } .qbtn { flex:none; }
-  #qRow { margin-top:18px; }
   .qbtn { border:1px solid var(--line); background:transparent; border-radius:999px; min-height:40px; padding:0 16px; font:600 15px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; cursor:pointer; }
   .qbtn:active { background:var(--soft); }
   .qbtn:disabled { opacity:.4; }
@@ -253,12 +251,48 @@
   .rec::before, .rec::after { border-color:var(--danger); }
   .wave { margin-top:18px; height:40px; } .wave i { width:3px; }
   .dot, .agent { display:none; }
+
+  /* новый результат: нижняя панель, шторка, акцент */
+  :root { --warm:#f5a312; }
+  .top .ib { width:44px; height:44px; min-height:0; border:1px solid var(--line); border-radius:12px; }
+  .top .ib.acc { background:var(--warm); border-color:var(--warm); color:#1a1200; }
+  .dock { position:absolute; left:0; right:0; bottom:0; z-index:9; display:none; flex-direction:column; gap:8px; padding:26px var(--side) calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(transparent,var(--bg) 22%); }
+  .dock.on { display:flex; }
+  .dock .quick { margin:0 calc(var(--side) * -1); }
+  .dock .askrow { margin:0; }
+  .dock .askrow .ib { flex:none; width:44px; height:44px; }
+  .dock .askrow .ib.go { background:var(--warm); border-color:var(--warm); color:#1a1200; }
+  .dock .askrow input { height:44px; padding:0 14px; }
+  .tgt { display:none; align-self:flex-start; align-items:center; gap:4px; height:30px; padding:0 4px 0 12px; border:1px solid var(--ink); border-radius:15px; font:600 12px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; }
+  .tgt.on { display:flex; }
+  .tgt button { width:26px; height:26px; background:none; border:0; color:var(--mute); padding:0; display:grid; place-items:center; } .tgt svg { width:12px; height:12px; }
+  #s2 { padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
+  .lkrow, .lkrow span { white-space:nowrap; } .lkrow svg { width:18px; height:18px; flex:none; }
+  .tones { display:flex; flex-wrap:wrap; gap:8px; }
+  .lkrow { display:flex; justify-content:space-between; align-items:center; margin-top:20px; padding:4px 4px 4px 14px; border:1px solid var(--line); border-radius:12px; min-height:48px; font-size:15px; }
+  .lkrow button { background:none; border:0; color:var(--mute); font:600 15px inherit; min-height:44px; padding:0 14px; }
+  .script p .rl { transition:color .3s; } .script p.h .rl { color:var(--warm); opacity:1; }
+  .script p.lk .lki { color:var(--warm); }
+  .script p.pop .lki { animation:pop .4s var(--ease); }
+  @keyframes pop { 0% { transform:translateY(-50%) scale(.3); } 60% { transform:translateY(-50%) scale(1.3); } 100% { transform:translateY(-50%) scale(1); } }
+  .ltb .ib.on { background:var(--warm); border-color:var(--warm); color:#1a1200; }
+  .caret { display:inline-block; width:2px; height:.95em; margin-left:2px; background:var(--ink); vertical-align:-.1em; animation:blink 1s steps(1) infinite; }
+  .steps { margin:6px 0 22px; display:grid; gap:2px; }
+  .st { display:flex; gap:14px; align-items:flex-start; padding:7px 0; color:var(--mute); transition:color .3s; }
+  .st.on, .st.ok { color:var(--ink); }
+  .st b { display:block; font-size:17px; } .st small { display:block; font-size:14px; color:var(--mute); margin-top:2px; line-height:1.35; }
+  .st i { flex:none; width:22px; height:22px; border-radius:50%; border:1.5px solid var(--line); display:grid; place-items:center; margin-top:1px; box-sizing:border-box; }
+  .st.on i { border:2px solid var(--ink); } .st.on i::after { content:""; width:8px; height:8px; border-radius:50%; background:var(--ink); animation:pulse2 1s ease-in-out infinite; }
+  .st.ok i { background:var(--ink); border-color:var(--ink); color:var(--bg); } .st.ok i svg { width:14px; height:14px; stroke-width:3; }
+  @keyframes pulse2 { 50% { opacity:.3; } }
+  .lsk { display:grid; gap:7px; padding:6px 0; } .lsk i { height:18px; border-radius:8px; background:linear-gradient(90deg,var(--soft) 25%,rgba(127,127,127,.18) 50%,var(--soft) 75%); background-size:300% 100%; animation:sh 1.3s linear infinite; } .lsk i + i { width:62%; }
 </style>
 </head>
 <body>
 <div id="app">
   <div class="top">
     <button id="back" aria-label="Назад" style="visibility:hidden"><svg style="width:26px;height:26px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="ib acc" id="gen" data-ic="copy" aria-label="Скопировать текст" style="visibility:hidden"></button>
   </div>
 
   <section class="screen on tabbed" id="s1">
@@ -279,20 +313,26 @@
   </section>
 
   <section class="screen" id="s2">
-    <div class="dtag mono" id="dTag">Думаю</div>
+    <div class="dtag mono" id="dTag">Пишу</div>
     <div id="dBody" style="margin-top:12px"></div>
-    <div class="quick" id="qRow">
-      <button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button>
-    </div>
-    <div class="quick" id="qTone">
-      <button class="qbtn" data-q="dry">Суше</button><button class="qbtn" data-q="warm">Теплее</button><button class="qbtn" data-q="bold">Дерзче</button><button class="qbtn" data-q="calm">Спокойнее</button>
-    </div>
-    <div id="dLen">
-      <span class="mono sec">Длина</span>
-      <div class="dur" id="seg"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div>
-    </div>
-    <div class="askrow"><input type="text" id="dArgue" placeholder="Поправь своими словами…"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
   </section>
+
+  <div class="dock" id="dock">
+    <div class="quick" id="qRow">
+      <button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button><button class="qbtn" data-q="dry">Суше</button><button class="qbtn" data-q="warm">Теплее</button>
+    </div>
+    <div class="tgt" id="tgt"><span id="tgtT"></span><button id="tgtX" aria-label="Отменить правку строки" data-ic="x"></button></div>
+    <div class="askrow"><button class="ib" id="tune" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
+  </div>
+
+  <div class="sheet-bg" id="tuneBg"><div class="sheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <span class="mono">Длина</span>
+    <div id="dLen"><div class="dur" id="seg"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div></div>
+    <span class="mono">Подача</span>
+    <div class="tones"><button class="qbtn" data-q="dry">Суше</button><button class="qbtn" data-q="warm">Теплее</button><button class="qbtn" data-q="bold">Дерзче</button><button class="qbtn" data-q="calm">Спокойнее</button></div>
+    <div class="lkrow" id="lkRow"><span id="lkN"></span><button id="lkClear">Снять</button></div>
+  </div></div>
 
   <section class="screen" id="s3">
     <h1 id="reelTitle" style="font-size:26px">Рилс по блокам</h1><div class="mono" id="reelMeta" style="margin-bottom:6px"></div>
@@ -333,8 +373,7 @@
   </section>
 
   <div class="bar up" id="bar1"><button class="btn main ic" id="next1" disabled data-ic="arrow" aria-label="Дальше"></button></div>
-  <div class="bar" id="bar2"><button class="btn main ic" id="gen" data-ic="copy" aria-label="Скопировать текст"></button></div>
-  <div class="bar" id="bar6"><button class="btn main ic" id="planGo" data-ic="arrow" aria-label="Собрать из этого"></button></div>
+    <div class="bar" id="bar6"><button class="btn main ic" id="planGo" data-ic="arrow" aria-label="Собрать из этого"></button></div>
   <div class="bar" id="bar3"><button class="btn ic" id="stitch" data-ic="merge" aria-label="Склеить швы"></button><button class="btn main ic" id="copy" data-ic="copy" aria-label="Скопировать"></button></div>
   <nav class="tabs on" id="tabs" aria-label="Разделы">
     <button data-t="1" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Создать</button>
@@ -379,6 +418,7 @@ const IC = {
   lockon:'<rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   list:'<path d="M4 6h16M4 12h16M4 18h10"/>', mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
+  sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
 };
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = ic(e.dataset.ic));
@@ -409,12 +449,13 @@ function toast(text, err) {
 }
 
 /* ---------- навигация ---------- */
-const bars = { 1:'bar1', 2:'bar2', 3:'bar3', 6:'bar6' };
+const bars = { 1:'bar1', 3:'bar3', 6:'bar6' };
 const TABBED = [1, 4, 5];
 function go(n) {
   S.step = n;
   document.querySelectorAll('.screen').forEach(sc => { const k = +sc.id.slice(1); sc.classList.toggle('on', k === n); sc.classList.toggle('past', k < n && !TABBED.includes(n)); });
-  Object.entries(bars).forEach(([k, id]) => $(id).classList.toggle('on', +k === n && (n !== 2 || (S.script && !S.busy))));
+  Object.entries(bars).forEach(([k, id]) => $(id).classList.toggle('on', +k === n));
+  dockState();
   $('tabs').classList.toggle('on', TABBED.includes(n));
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', +b.dataset.t === n));
   $('back').style.visibility = TABBED.includes(n) ? 'hidden' : 'visible';
@@ -442,7 +483,7 @@ const BARS = 28;
 $('wave').innerHTML = '<i></i>'.repeat(BARS);
 let mediaRec, chunks = [], raf, audioCtx, tick, t0;
 
-function stopVisual() { cancelAnimationFrame(raf); clearInterval(tick); $('wave').classList.remove('live'); [...$('wave').children].forEach(b => b.style.height = '6px'); try { audioCtx && audioCtx.close(); } catch (e) {} }
+function stopVisual() { $('rec').style.boxShadow = ''; cancelAnimationFrame(raf); clearInterval(tick); $('wave').classList.remove('live'); [...$('wave').children].forEach(b => b.style.height = '6px'); try { audioCtx && audioCtx.close(); } catch (e) {} }
 
 $('rec').onclick = async () => {
   hap('medium');
@@ -461,6 +502,7 @@ $('rec').onclick = async () => {
       const data = new Uint8Array(an.frequencyBinCount); const bs = [...$('wave').children];
       const loop = () => { an.getByteFrequencyData(data);
         bs.forEach((b, i) => { const v = data[Math.floor(i * data.length / BARS)] / 255; b.style.height = (6 + v * 50) + 'px'; });
+        const lv = data.reduce((a, b) => a + b, 0) / data.length / 255; $('rec').style.boxShadow = '0 0 0 ' + (4 + lv * 26).toFixed(1) + 'px rgba(127,127,127,' + (.10 + lv * .25).toFixed(2) + ')';
         raf = requestAnimationFrame(loop); };
       loop();
     } catch (e) {}
@@ -839,73 +881,107 @@ async function miniMic(btn, onText) {
   } catch (e) { toast('Нет доступа к микрофону', true); }
 }
 
-/* ---------- продюсер: решение, спор, сценарий ---------- */
-const WAIT = ['Слушаю, что ты там наговорил…', 'Выкидываю лишнее…', 'Ищу, где тут мысль…', 'Ставлю хук…', 'Режу на дыхание…'];
-S.dictation = ''; S.script = null; S.busy = false; S.locked = new Set(); S.sel = null; S.target = null; let waitT = null;
+/* ---------- результат: шаги, печать, правки ---------- */
+S.dictation = ''; S.script = null; S.busy = false; S.locked = new Set(); S.sel = null; S.target = null; S.pend = null; S.pop = null; S.finishing = false; let typeTok = 0;
 const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const nwords = t => (t.match(/\S+/g) || []).length;
+function dockState() {
+  const on = S.step === 2 && !!S.script;
+  $('dock').classList.toggle('on', on);
+  $('gen').style.visibility = on && !S.busy ? 'visible' : 'hidden';
+}
 async function startProducer(text) {
-  S.dictation = text; S.script = null; S.locked = new Set(); S.sel = null; S.target = null; go(2);
+  S.dictation = text; S.script = null; S.locked = new Set(); S.sel = null; S.target = null; S.pend = null; go(2);
   await runScript('/api/script', { text, seconds: S.seconds });
 }
 async function runScript(path, json) {
   S.busy = true; renderScript();
   try { S.script = await api(path, { method: 'POST', json }); }
-  catch (e) { toast(e.message, true); if (!S.script) { S.busy = false; clearInterval(waitT); go(1); return; } }
-  S.busy = false; S.fresh = true; renderScript();
+  catch (e) { toast(e.message, true); if (!S.script) { S.busy = false; S.pend = null; go(1); return; } }
+  if (S.step === 2 && S.script && path === '/api/script') { S.finishing = true; renderScript(); await new Promise(r => setTimeout(r, 450)); S.finishing = false; }
+  S.busy = false; S.pend = null; S.fresh = true; renderScript();
+}
+function stepsBox(done) {
+  const d = E('div', 'steps'); const n = nwords(S.dictation);
+  const row = (st, t, sub) => { const r = E('div', 'st ' + st); r.innerHTML = '<i>' + (st === 'ok' ? ic('check') : '') + '</i><div><b></b><small></small></div>'; r.querySelector('b').textContent = t; r.querySelector('small').textContent = sub; return r; };
+  d.append(row('ok', 'Прочитал диктовку', n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'слово' : 'слов') + ', уберу лишнее'),
+    row(done ? 'ok' : 'on', done ? 'Написал текст' : 'Пишу текст', 'хук, суть, поворот, точка'),
+    row(done ? 'ok' : '', done ? 'Проверил' : 'Проверяю', 'длина, только «я», цифры из диктовки'));
+  return d;
+}
+function typeIn(tns, lines) {
+  const tok = ++typeTok, words = lines.map(l => l.split(/(\s+)/)), reduce = matchMedia('(prefers-reduced-motion:reduce)').matches, caret = E('span', 'caret');
+  let li = 0, wi = 0; tns.forEach(t => t.nodeValue = '');
+  const tick = () => {
+    if (tok !== typeTok) return;
+    if (li >= lines.length) { caret.remove(); return; }
+    const w = words[li]; wi = reduce ? w.length : wi + 2;
+    tns[li].nodeValue = w.slice(0, wi).join(''); tns[li].after(caret);
+    const done = wi >= w.length; if (done) { li++; wi = 0; }
+    setTimeout(tick, done ? 140 : 34);
+  };
+  tick();
 }
 function renderScript() {
-  const body = $('dBody'), tag = $('dTag'); body.innerHTML = ''; clearInterval(waitT);
-  $('bar2').classList.toggle('on', !!S.script && !S.busy && S.step === 2);
-  document.querySelectorAll('.quick .qbtn').forEach(b => b.disabled = S.busy || !S.script);
-  if (S.busy) {
-    let i = Math.floor(Math.random() * WAIT.length); tag.textContent = WAIT[i];
-    waitT = setInterval(() => { i = (i + 1) % WAIT.length; tag.textContent = WAIT[i]; }, 2200);
-    if (!S.script) { const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i><i></i>'; body.append(k); return; }
-  } else tag.textContent = '≈ ' + S.script.seconds + ' с · ' + S.script.words + ' слов';
-  const d = E('div', 'script' + (S.fresh && !S.busy ? ' fresh' : '')); if (S.busy) d.style.opacity = .4;
+  const body = $('dBody'), tag = $('dTag'); body.innerHTML = ''; dockState(); typeTok++;
+  document.querySelectorAll('[data-q]').forEach(b => b.disabled = S.busy || !S.script);
+  $('tgt').classList.toggle('on', S.target != null && !!S.script);
+  if (S.target != null && S.script) $('tgtT').textContent = (({ 'ХУК': 'Хук', 'СУТЬ': 'Суть', 'ПОВОРОТ': 'Поворот', 'ТОЧКА': 'Точка' })[(S.script.roles || [])[S.target]] || 'Строка') + ' · строка ' + (S.target + 1);
+    if (!S.script) { tag.textContent = 'Ищу, где тут мысль…'; body.append(stepsBox(S.finishing)); const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i><i></i>'; body.append(k); return; }
+  if (S.finishing) { tag.textContent = 'Ищу, где тут мысль…'; body.append(stepsBox(true)); return; }
+  tag.textContent = S.busy ? 'Правлю…' : '≈ ' + S.script.seconds + ' с · ' + S.script.words + ' слов';
+  const d = E('div', 'script'); if (S.busy && S.pend == null) d.style.opacity = .4;
   const fresh = S.fresh && !S.busy; if (fresh) S.fresh = false;
   const RT = { 'ХУК': 'Хук', 'СУТЬ': 'Суть', 'ПОВОРОТ': 'Поворот', 'ТОЧКА': 'Точка' };
-  const lines = S.script.text.split('\n');
+  const lines = S.script.text.split('\n'), tns = [];
   lines.forEach((ln, i) => {
     const sel = S.sel === i, lk = S.locked.has(ln);
-    const p = E('p', (i ? '' : 'h') + (lk ? ' lk' : '') + (sel ? ' cur' : ''));
-    p.append(E('span', 'rl mono', RT[(S.script.roles || [])[i]] || ''), document.createTextNode(ln));
-    p.insertAdjacentHTML('beforeend', '<span class="lki">' + ic('lock') + '</span>');
-    p.onclick = () => { if (S.busy) return; hap(); S.sel = sel ? null : i; renderScript(); };
-    if (fresh) p.style.animationDelay = (i * 110) + 'ms';
+    const p = E('p', (i ? '' : 'h') + (lk ? ' lk' : '') + (sel ? ' cur' : '') + (lk && S.pop === ln ? ' pop' : ''));
+    p.append(E('span', 'rl mono', RT[(S.script.roles || [])[i]] || ''));
+    if (S.busy && S.pend === i) { const k = E('div', 'lsk'); k.innerHTML = '<i></i><i></i>'; p.append(k); p.append(document.createTextNode('')); }
+    else { const tn = document.createTextNode(ln); tns[i] = tn; p.append(tn); p.insertAdjacentHTML('beforeend', '<span class="lki">' + ic('lock') + '</span>'); }
+    p.onclick = () => { if (S.busy) return; hap(); S.sel = sel ? null : i; S.pop = null; renderScript(); };
     d.append(p);
-    if (sel) {
+    if (sel && !S.busy) {
       const tb = E('div', 'ltb');
       const mk = (icon, label, fn, on) => { const b = E('button', 'ib' + (on ? ' on' : '')); b.innerHTML = ic(icon); b.setAttribute('aria-label', label); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
       tb.append(
-        mk('lock', lk ? 'Снять фиксацию' : 'Зафиксировать', () => { hap(); lk ? S.locked.delete(ln) : S.locked.add(ln); renderScript(); }, lk),
+        mk('lock', lk ? 'Снять фиксацию' : 'Зафиксировать', () => { hap(); if (lk) { S.locked.delete(ln); S.pop = null; } else { S.locked.add(ln); S.pop = ln; } renderScript(); }, lk),
         mk('refresh', 'Другой вариант этой строки', () => lineRevise(i, '')),
-        mk('pencil', 'Поправить эту строку', () => { S.target = i; $('dArgue').placeholder = 'Что поправить в этой строке?'; $('dArgue').focus(); }));
+        mk('pencil', 'Поправить эту строку', () => { S.target = i; renderScript(); $('dArgue').focus(); }));
       d.append(tb);
     }
   });
   body.append(d);
-  if (S.target == null) $('dArgue').placeholder = 'Поправь своими словами…';
-  const h = E('div', 'lkhint', S.locked.size ? 'Зафиксировано строк: ' + S.locked.size + '. Их я не трону.' : 'Нажми на строку: зафиксировать, другой вариант или поправить.'); body.append(h);
+  if (fresh && tns.length === lines.length) typeIn(tns, lines);
+  const h = E('div', 'lkhint', S.sel != null ? '' : (S.locked.size ? 'Зафиксировано строк: ' + S.locked.size + '. Их я не трону.' : 'Нажми на строку: зафиксировать, другой вариант или поправить.')); body.append(h);
 }
 async function lineRevise(i, instr) {
   if (S.busy || !S.script) return; hap();
+  S.pend = i; S.sel = null;
   await runScript('/api/script/line', { text: S.dictation, draft: S.script.text, roles: S.script.roles || [], index: i, instruction: instr, seconds: S.seconds });
   S.target = null; S.sel = null; keepLocks(); renderScript();
 }
 function keepLocks() { const now = new Set(S.script.text.split('\n')); S.locked = new Set([...S.locked].filter(l => now.has(l))); }
 async function refine(instr) {
-  if (S.busy || !S.script || !instr) return; hap();
+  if (S.busy || !S.script || !instr) return; hap(); closeTune();
   if (instr === 'hook') S.locked.delete(S.script.text.split('\n')[0]);  // новый хук и зафиксированный хук друг другу мешают
   const lines = S.script.text.split('\n');
   await runScript('/api/script/revise', { text: S.dictation, draft: S.script.text, roles: S.script.roles || [], instruction: instr, seconds: S.seconds, locked: lines.filter(l => S.locked.has(l)) });
   S.sel = null; S.target = null; keepLocks(); renderScript();
 }
-document.querySelectorAll('.quick .qbtn').forEach(b => b.onclick = () => refine(b.dataset.q));
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => refine(b.dataset.q));
 function sendArgue() { const t = $('dArgue').value.trim(); if (!t) return; $('dArgue').value = ''; S.target != null ? lineRevise(S.target, t) : refine(t); }
 $('dSend').onclick = sendArgue;
 $('dArgue').onkeydown = e => { if (e.key === 'Enter') sendArgue(); };
 $('dMic').onclick = () => miniMic($('dMic'), t => { $('dArgue').value = (($('dArgue').value + ' ') + t).trim(); sendArgue(); });
+$('tgtX').onclick = () => { S.target = null; renderScript(); };
+/* тонкая настройка */
+function openTune() { hap(); const n = S.locked.size; $('lkN').innerHTML = ic('lock') + ' Зафиксировано: ' + n; $('lkN').style.cssText = 'display:flex;gap:10px;align-items:center'; $('lkClear').style.visibility = n ? 'visible' : 'hidden'; $('tuneBg').classList.add('on'); }
+function closeTune() { $('tuneBg').classList.remove('on'); }
+$('tune').onclick = openTune;
+$('tuneBg').onclick = e => { if (e.target === $('tuneBg')) closeTune(); };
+$('lkClear').onclick = () => { S.locked = new Set(); hap(); closeTune(); renderScript(); };
 $('gen').onclick = async () => {
   if (!S.script) return; const text = S.script.text;
   if (await copyText(text)) { toast('Скопировано'); hap('medium'); }
