@@ -83,7 +83,7 @@
   .row .hint { display:block; color:var(--mute); font-size:13px; line-height:1.35; margin-top:1px; }
   .row svg { width:20px; height:20px; flex:none; }
   .seg { position:relative; display:flex; background:var(--soft); border-radius:12px; padding:3px; margin-top:8px; }
-  .seg i { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/3); background:var(--bg); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition:transform .35s var(--ease); }
+  .seg i { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px)/4); background:var(--bg); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition:transform .35s var(--ease); }
   .seg button { position:relative; flex:1; border:0; background:none; min-height:44px; font:600 16px inherit; font-family:inherit; color:var(--mute); }
   .seg button.on { color:var(--ink); }
   .stagger > * { opacity:0; transform:translateY(12px); }
@@ -94,6 +94,21 @@
   .skel i { height:20px; border-radius:8px; background:linear-gradient(90deg,var(--soft) 25%,rgba(127,127,127,.18) 50%,var(--soft) 75%); background-size:300% 100%; animation:sh 1.3s linear infinite; }
   .skel i:nth-child(2){width:92%} .skel i:nth-child(3){width:76%} .skel i:nth-child(4){width:84%}
   @keyframes sh { to { background-position:-300% 0; } }
+
+  /* карусель настроений */
+  .car { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; margin:8px calc(-1 * var(--side)) 0; padding:2px var(--side); scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .car::-webkit-scrollbar { display:none; }
+  .mc { flex:0 0 72%; scroll-snap-align:center; text-align:left; border:1px solid var(--line); border-radius:16px; background:none; color:var(--ink); padding:14px 16px; min-height:112px; font-family:inherit; display:grid; align-content:start; gap:6px; transition:border-color .2s; }
+  .mc.on { border:2px solid var(--ink); padding:13px 15px; }
+  .mc b { font-size:17px; } .mc span { color:var(--mute); font-size:14px; line-height:1.35; }
+  .mc em { font:600 11px/1 ui-monospace,Menlo,monospace; font-style:normal; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+  .dots { display:flex; justify-content:center; gap:6px; margin-top:10px; }
+  .dots i { width:6px; height:6px; border-radius:3px; background:var(--line); transition:all .2s; } .dots i.on { width:16px; background:var(--ink); }
+  /* настроение блока */
+  .strip { margin-bottom:6px; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 -14px 6px; padding:0 14px; }
+  .strip::-webkit-scrollbar { display:none; }
+  .strip button { flex:none; border:1px solid var(--line); background:none; color:var(--mute); border-radius:999px; padding:0 12px; min-height:36px; font:600 13px inherit; font-family:inherit; }
+  .strip button.on { background:var(--ink); border-color:var(--ink); color:var(--bg); }
 
   /* блоки рилса */
   .head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
@@ -176,9 +191,9 @@
     <h1>Понял так</h1>
     <div class="stagger">
       <div class="card" id="summary"><div class="skel"><i></i><i></i></div></div>
-      <div><div class="mono">Настроение</div><div class="group" id="moods" style="margin-top:8px"></div></div>
+      <div><div class="mono">Настроение</div><div class="car" id="moods"></div><div class="dots" id="dots"></div></div>
       <div><div class="mono">Длина</div>
-        <div class="seg" id="seg"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button></div></div>
+        <div class="seg" id="seg"><i></i><button data-d="15">15 с</button><button data-d="30">30 с</button><button data-d="45">45 с</button><button data-d="60">60 с</button></div></div>
     </div>
   </section>
 
@@ -186,13 +201,14 @@
     <h1 id="reelTitle" style="font-size:26px">Рилс по блокам</h1><div class="mono" id="reelMeta" style="margin-bottom:6px"></div>
     <div id="loading" class="skel" style="display:none"><i></i><i></i><i></i><i></i></div>
     <div id="blocks"></div>
+    <div id="draftRow" style="display:none;margin-top:12px"><button class="btn" id="saveDraft" style="width:100%">Сохранить черновик</button></div>
     <div id="textView" style="display:none"><div class="mono">Склеенный текст</div><div class="text" id="text"></div></div>
   </section>
 
   <section class="screen" id="s4">
     <div class="mono">Банк</div>
     <h1>Идеи</h1>
-    <div id="ideaList" class="sub">Загрузка…</div>
+    <div id="draftList"></div><div class="mono" id="ideaHead" style="margin-top:18px">Мысли</div><div id="ideaList" class="sub">Загрузка…</div>
   </section>
 
   <section class="screen" id="s5">
@@ -236,11 +252,11 @@ const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const ICON_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const WPS = 2.7;
-const DURS = [15, 30, 45];
+const DURS = [15, 30, 45, 60];
 const MOODS = [['friend','По-дружески','тепло, как другу за столом: признание, поворот'],['dry','Сухая ирония','серьёзное лицо, смешная суть, аналогия до абсурда'],['bold','Дерзко','спорит с общепринятым, рубленые фразы, честная уступка'],['expert','Экспертно','ровно и сухо: тезис, факт, вердикт']];
 const MOOD_NAME = Object.fromEntries(MOODS.map(m => [m[0], m[1]]));
 const ACC = { hook:'хук', setup:'завязку', turn:'поворот', end:'концовку' };
-const S = { mood:'friend', recMood:null, seconds:30, ideaId:null, step:1, blocks:[], view:'blocks', stitched:null };
+const S = { reelId:null, mood:'friend', recMood:null, seconds:30, ideaId:null, step:1, blocks:[], view:'blocks', stitched:null };
 
 /* ---------- сеть ---------- */
 async function api(path, opts = {}) {
@@ -269,7 +285,7 @@ function go(n) {
   Object.entries(bars).forEach(([k, id]) => $(id).classList.toggle('on', +k === n));
   $('back').style.visibility = n === 1 ? 'hidden' : 'visible';
   $('sel').classList.remove('on');
-  if (n === 4) loadIdeas();
+  if (n === 4) { loadDrafts(); loadIdeas(); }
   if (n === 5) loadVoice();
   document.querySelector('#s' + n).scrollTop = 0;
 }
@@ -345,15 +361,17 @@ function renderSeg() {
 }
 document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { S.seconds = +b.dataset.d; hap(); renderSeg(); });
 
-function renderMoods() {
-  const g = $('moods'); g.innerHTML = '';
+function renderMoods(scroll) {
+  const g = $('moods'); g.innerHTML = ''; const dots = $('dots'); dots.innerHTML = '';
   MOODS.forEach(([k, n, h]) => {
-    const r = document.createElement('button'); r.className = 'row';
-    r.innerHTML = '<span class="t"><span class="tx"></span><span class="hint"></span></span>' + (S.mood === k ? ICON_CHECK : '');
-    r.querySelector('.hint').textContent = h;  r.querySelector('.tx').textContent = n + (S.recMood === k ? ' · рекомендую' : '');
-    r.onclick = () => { S.mood = k; hap(); renderMoods(); };
-    g.append(r);
+    const r = document.createElement('button'); r.className = 'mc' + (S.mood === k ? ' on' : ''); r.dataset.k = k;
+    r.innerHTML = '<em></em><b></b><span></span>';
+    r.querySelector('em').textContent = S.recMood === k ? 'рекомендую' : '\u00a0';
+    r.querySelector('b').textContent = n; r.querySelector('span').textContent = h;
+    r.onclick = () => { S.mood = k; hap(); renderMoods(true); };
+    g.append(r); const d = document.createElement('i'); if (S.mood === k) d.className = 'on'; dots.append(d);
   });
+  if (scroll !== false) { const on = g.querySelector('.on'); if (on) g.scrollTo({ left: on.offsetLeft - (g.clientWidth - on.clientWidth) / 2, behavior: scroll ? 'smooth' : 'auto' }); }
 }
 function field(label, text, dim) {
   const d = document.createElement('div'); const l = document.createElement('div'); l.className = 'mono'; l.textContent = label;
@@ -398,10 +416,14 @@ function renderBlocks() {
     const el = document.createElement('div'); el.className = 'blk' + (b.locked ? ' locked' : '');
     el.innerHTML = `<div class="blk-h"><div class="mono"><b></b> · ${b.from}–${b.to} с</div>
       <div class="pg"><button data-a="prev" aria-label="Предыдущий вариант">${ICON_PREV}</button><button class="n" data-a="sheet" aria-label="Все варианты"></button><button data-a="next" aria-label="Следующий вариант">${ICON_NEXT}</button></div></div>
-      <div class="mono tone"><b></b><span></span></div>
+      <div class="strip"></div>
+      <div class="mono tone"><span></span></div>
       <div class="blk-t"></div>
       <div class="blk-f"><button class="link" data-a="lock"></button><button class="link" data-a="more"></button></div>`;
-    el.querySelector('b').textContent = b.title; el.querySelector('.tone b').textContent = MOOD_NAME[b.mood] || ''; el.querySelector('.tone span').textContent = v.tone ? ' · ' + v.tone : '';
+    el.querySelector('.blk-h b').textContent = b.title; el.querySelector('.tone span').textContent = v.tone || '';
+    const strip = el.querySelector('.strip');
+    MOODS.forEach(([k, n]) => { const pb = document.createElement('button'); pb.textContent = n; if (b.mood === k) pb.className = 'on';
+      pb.onclick = ev => { ev.stopPropagation(); if (b.mood === k || b.loading) return; hap(); more(i, null, k); }; strip.append(pb); });
     el.querySelector('.n').textContent = (b.idx + 1) + ' из ' + b.variants.length;
     const t = el.querySelector('.blk-t'); t.textContent = b.loading ? 'Думаю над новыми вариантами…' : v.text; if (b.loading) t.style.color = 'var(--mute)';
     el.querySelector('[data-a=lock]').innerHTML = (b.locked ? ICON_LOCK_ON : ICON_LOCK) + (b.locked ? 'Зафиксирован' : 'Зафиксировать');
@@ -417,6 +439,7 @@ function renderBlocks() {
     };
     box.append(el);
   });
+  $('draftRow').style.display = S.blocks.length ? '' : 'none';
   updateMeta();
 }
 async function more(i, feedback, mood) {
@@ -433,12 +456,12 @@ async function more(i, feedback, mood) {
 function showBlocks() { S.view = 'blocks'; $('blocks').style.display = ''; $('textView').style.display = 'none'; $('reelTitle').textContent = 'Рилс по блокам';
   $('stitch').textContent = 'Склеить швы'; renderBlocks(); }
 $('gen').onclick = async () => {
-  hap('medium'); go(3); S.view = 'blocks'; S.stitched = null;
+  hap('medium'); go(3); S.view = 'blocks'; S.stitched = null; S.reelId = null;
   $('blocks').innerHTML = ''; $('textView').style.display = 'none'; $('loading').style.display = 'grid'; $('reelMeta').textContent = '';
   $('reelTitle').textContent = 'Собираю…';
   try {
     const r = await api('/api/blocks', { method: 'POST', json: { text: $('thought').value.trim(), seconds: S.seconds, mood: S.mood } });
-    S.blocks = r.blocks.map(b => ({ ...b, idx: 0, locked: false }));
+    S.blocks = r.blocks.map(b => ({ ...b, idx: 0, locked: false })); S.corrections = r.corrections || [];
     $('loading').style.display = 'none'; showBlocks(); hap('medium');
   } catch (e) { $('loading').style.display = 'none'; $('reelTitle').textContent = 'Не вышло'; toast(e.message, true); }
 };
@@ -458,13 +481,6 @@ function openSheet(i) {
     g.append(r);
   });
   sh.append(g);
-  const lm = document.createElement('span'); lm.className = 'mono'; lm.textContent = 'Написать в другом настроении'; sh.append(lm);
-  const gm = document.createElement('div'); gm.className = 'group';
-  MOODS.forEach(([k, n, hnt]) => { const r = document.createElement('button'); r.className = 'row';
-    r.innerHTML = '<span class="t"><span class="tx"></span><span class="hint"></span></span>' + (b.mood === k ? ICON_CHECK : ICON_NEXT);
-    r.querySelector('.hint').textContent = hnt; r.querySelector('.tx').textContent = n;
-    r.onclick = () => { hap(); closeSheet(); more(i, null, k); }; gm.append(r); });
-  sh.append(gm);
   const l = document.createElement('span'); l.className = 'mono'; l.textContent = 'Что не так, дай другие'; sh.append(l);
   const g2 = document.createElement('div'); g2.className = 'group';
   FEEDBACK.forEach(([k, t]) => { const r = document.createElement('button'); r.className = 'row';
@@ -529,6 +545,39 @@ async function mark(kind) {
 }
 $('markOwn').onclick = () => mark('own'); $('markForeign').onclick = () => mark('foreign');
 
+/* ---------- черновики ---------- */
+$('saveDraft').onclick = async () => {
+  const raw = $('thought').value.trim(); if (!raw || !S.blocks.length) return; hap();
+  try {
+    const state = { blocks: S.blocks.map(({ loading, ...b }) => b), corrections: S.corrections || [] };
+    const r = await api('/api/reels', { method: 'POST', json: { id: S.reelId, idea_id: S.ideaId, raw_text: raw, seconds: S.seconds, mood: S.mood, state } });
+    S.reelId = r.id; toast('Черновик сохранён');
+  } catch (e) { toast(e.message, true); }
+};
+async function openDraft(id) {
+  try {
+    const r = await api('/api/reels/' + id);
+    $('thought').value = r.raw_text; $('field').classList.add('on'); $('next1').disabled = false;
+    S.reelId = r.id; S.ideaId = r.idea_id; S.seconds = r.seconds; S.mood = r.mood; S.stitched = null; S.corrections = r.state.corrections || [];
+    S.blocks = r.state.blocks; renderSeg(); go(3); $('loading').style.display = 'none'; showBlocks();
+  } catch (e) { toast(e.message, true); }
+}
+async function loadDrafts() {
+  const box = $('draftList'); box.innerHTML = '';
+  try {
+    const { reels } = await api('/api/reels'); const list = reels.filter(r => r.status === 'draft'); if (!list.length) return;
+    const l = document.createElement('div'); l.className = 'mono'; l.textContent = 'Черновики'; box.append(l);
+    const g = document.createElement('div'); g.className = 'group'; g.style.marginTop = '8px';
+    list.forEach(r => {
+      const row = document.createElement('button'); row.className = 'row';
+      row.innerHTML = '<span class="t"><span class="tx"></span><span class="hint"></span></span>' + ICON_NEXT;
+      row.querySelector('.tx').textContent = r.title; row.querySelector('.hint').textContent = r.seconds + ' с · ' + (MOOD_NAME[r.mood] || '');
+      row.onclick = () => { hap(); openDraft(r.id); }; g.append(row);
+    });
+    box.append(g);
+  } catch (e) { /* список мыслей ниже покажет ошибку сети */ }
+}
+
 /* ---------- идеи ---------- */
 async function loadIdeas() {
   const box = $('ideaList');
@@ -572,7 +621,7 @@ async function addVoice(kind) {
 }
 $('addOwn').onclick = () => addVoice('own'); $('addForeign').onclick = () => addVoice('foreign');
 
-renderSeg(); renderMoods(); go(1);
+renderSeg(); renderMoods(false); go(1);
 </script>
 </body>
 </html>

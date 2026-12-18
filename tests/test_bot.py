@@ -1,3 +1,4 @@
+from tov import spec
 from tov.bot import Bot, webhook_secret
 from tov.config import Settings
 from tov.generate import Writer
@@ -24,6 +25,18 @@ class FakeTg:
     def download(self, file_id): return b"audio"
 
 
+ANALYSIS = ("ПОНЯЛ: про бота\nРЕЖИМ: в\nПРИЧИНА: спорная мысль\nТЕЗИС: главное\nХУКИ: а | б | в\nФАКТЫ: ф\n"
+            "ПОВОРОТ: п\nЕГО ФРАЗЫ: е\nВЫБРОСИТЬ: лишнее\nИСПРАВЛЕНИЯ: ринс > рилс\nХРЕБЕТ: раз | два | три | четыре")
+
+
+def blocks_reply():
+    lines = []
+    for title in ("ХУК", "ЗАВЯЗКА", "ПОВОРОТ", "КОНЦОВКА"):
+        for i in (1, 2, 3):
+            lines.append(f"{title} {i} (подача {i}): {title.lower()} вариант {i}")
+    return "\n".join(lines)
+
+
 def make():
     root = Path(__file__).resolve().parent.parent
     s = Settings(anthropic_model="m", db_path=Path(tempfile.mkdtemp()) / "t.db", spec_dir=root / "spec",
@@ -32,9 +45,11 @@ def make():
     store = Store(s.db_path)
 
     def llm(system, user):
-        if system.startswith("Ты помогаешь Виктору"):
-            return "ПОНЯЛ: про бота\nРЕЖИМ: г\nПРИЧИНА: личная история"
-        return "Я сделал бота.\nПОЧЕМУ ТАК: хук"
+        if system.startswith("Ты редактор-помощник"):
+            return ANALYSIS
+        if system == spec.STITCH_SYSTEM:
+            return "склеено"
+        return blocks_reply()
 
     tg = FakeTg()
     bot = Bot(s, store, Writer(llm, s, store), tg, lambda settings, audio, name: "наговорил мысль")
@@ -60,34 +75,58 @@ def test_stranger_ignored():
     assert not tg.sent
 
 
-def test_voice_to_result_flow():
+def kb_data(kb):
+    return [b["callback_data"] for row in kb for b in row]
+
+
+def test_voice_to_reel_flow():
     bot, tg, store = make()
     bot.handle(msg(voice={"file_id": "f"}))
     assert tg.sent[0][0].startswith("Услышал")
-    assert "Понял так" in tg.sent[1][0]
-    kb = tg.sent[1][1]
-    data = kb[0][0]["callback_data"]
-    assert data.startswith("g:")           # рекомендованный режим одной кнопкой
-    bot.handle(cb(data))
-    text, kb = tg.sent[-2]
-    assert text.startswith("Я сделал бота") and "слов" not in text  # текст отдельно, без приписок
-    kb = tg.sent[-1][1]
-    ids = [b["callback_data"] for row in kb for b in row]
-    assert any(i.startswith("a:") for i in ids) and any(i.startswith("n:") for i in ids)
-    # новая версия не падает и сохраняет второй текст
-    bot.handle(cb([i for i in ids if i.startswith("n:")][0]))
-    assert len(store.list_texts(7)) == 2
-    # правка: сначала кнопка, потом сообщение
-    fix = [i for i in ids if i.startswith("f:")][0]
-    bot.handle(cb(fix))
-    bot.handle(msg(text="короче"))
-    assert len(store.list_texts(7)) == 3
-
-
-def test_mode_then_duration():
-    bot, tg, _ = make()
-    bot.handle(msg(text="какая-то мысль"))
-    modes = [b["callback_data"] for row in tg.sent[-1][1] for b in row]
-    m = [x for x in modes if x.startswith("m:")][0]
-    bot.handle(cb(m))
+    body, kb = tg.sent[1]
+    assert "Понял так" in body and "ринс → рилс" in body and "Выброшу" in body
+    moods = kb_data(kb)
+    assert [m.split(":")[2] for m in moods] == list(spec.MOODS) and kb[2][0]["text"].startswith("★")  # в = дерзко рекомендуется
+    bot.handle(cb(moods[0]))
     assert "Какая длина" in tg.edited[-1][0]
+    lens = kb_data(tg.edited[-1][1])
+    assert [x for x in lens if x.startswith("g:")] and any(x.endswith(":60") for x in lens)
+    bot.handle(cb([x for x in lens if x.endswith(":30")][0]))
+    text, _ = tg.sent[-2]
+    assert text == "\n".join(f"{t} вариант 1" for t in ("хук", "завязка", "поворот", "концовка"))
+    meta, kb = tg.sent[-1]
+    assert "30 с" in meta
+    ids = kb_data(kb)
+    assert any(i.endswith(":hook:n") for i in ids) and any(i.startswith("s:") for i in ids) and any(i.startswith("d:") for i in ids)
+    rid = int(ids[0].split(":")[1])
+    # листаем хук, текст обновляется на месте
+    bot.handle(cb([i for i in ids if i.endswith(":hook:n")][0]))
+    assert store.get_reel(7, rid)["state"]["blocks"][0]["idx"] == 1
+    assert any(t.startswith("хук вариант 2") for t, _ in tg.edited)
+    # новые варианты и другое настроение для одного блока
+    bot.handle(cb(f"r:{rid}:turn:m"))
+    assert len(store.get_reel(7, rid)["state"]["blocks"][2]["variants"]) == 6
+    bot.handle(cb(f"r:{rid}:end:t"))
+    assert "в каком настроении" in tg.edited[-1][0]
+    bot.handle(cb(f"u:{rid}:end:dry"))
+    assert store.get_reel(7, rid)["state"]["blocks"][3]["mood"] == "dry"
+    # склейка и «забрать»
+    bot.handle(cb(f"s:{rid}"))
+    assert tg.sent[-1][0].startswith("хук вариант 2")  # модель выдала слишком короткое, взята простая сборка
+    bot.handle(cb(f"d:{rid}"))
+    assert store.get_reel(7, rid)["status"] == "done"
+
+
+def test_drafts_command_lists_and_reopens():
+    bot, tg, store = make()
+    bot.handle(msg(text="/drafts"))
+    assert "Черновиков пока нет" in tg.sent[-1][0]
+    bot.handle(msg(text="какая-то мысль"))
+    bot.handle(cb(kb_data(tg.sent[-1][1])[0]))
+    bot.handle(cb([x for x in kb_data(tg.edited[-1][1]) if x.endswith(":45")][0]))
+    bot.handle(msg(text="/drafts"))
+    text, kb = tg.sent[-1]
+    assert text == "Черновики:" and "45 с" in kb[0][0]["text"]
+    n = len(tg.sent)
+    bot.handle(cb(kb[0][0]["callback_data"]))
+    assert len(tg.sent) == n + 2  # текст и кнопки показаны заново

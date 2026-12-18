@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Uplo
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, spec
+from . import config, reel, spec
 from .config import Settings
 from .bot import Bot, TgClient, webhook_secret
 from .generate import Writer, make_llm
@@ -50,6 +50,17 @@ class BlockMoreIn(BaseModel):
     avoid: list[str] = []
     feedback: str | None = None
     mood: str | None = None
+
+
+class ReelIn(BaseModel):
+    id: int | None = None
+    idea_id: int | None = None
+    title: str = ""
+    raw_text: str = Field(min_length=1)
+    seconds: int = 30
+    mood: str = "friend"
+    state: dict
+    status: str = "draft"
 
 
 class StitchIn(BaseModel):
@@ -183,6 +194,36 @@ def create_app(
         except Exception as exc:
             raise HTTPException(502, f"model error: {exc}")
         return {"variants": variants}
+
+    @app.post("/api/reels")
+    def save_reel(body: ReelIn, uid: int = Depends(current_user)):
+        if body.seconds not in spec.DURATIONS:
+            raise HTTPException(422, f"seconds must be one of {list(spec.DURATIONS)}")
+        if body.status not in ("draft", "done"):
+            raise HTTPException(422, "status must be draft or done")
+        title = body.title.strip() or reel.reel_title(body.raw_text)
+        try:
+            rid = store.save_reel(uid, title=title, raw_text=body.raw_text, seconds=body.seconds, mood=body.mood,
+                                  state=body.state, reel_id=body.id, idea_id=body.idea_id, status=body.status)
+        except KeyError:
+            raise HTTPException(404, "reel not found")
+        return {"id": rid}
+
+    @app.get("/api/reels")
+    def list_reels(uid: int = Depends(current_user)):
+        return {"reels": store.list_reels(uid)}
+
+    @app.get("/api/reels/{reel_id}")
+    def get_reel(reel_id: int, uid: int = Depends(current_user)):
+        row = store.get_reel(uid, reel_id)
+        if not row:
+            raise HTTPException(404, "reel not found")
+        return row
+
+    @app.delete("/api/reels/{reel_id}")
+    def delete_reel(reel_id: int, uid: int = Depends(current_user)):
+        store.delete_reel(uid, reel_id)
+        return {"ok": True}
 
     @app.post("/api/stitch")
     def stitch(body: StitchIn, uid: int = Depends(current_user)):

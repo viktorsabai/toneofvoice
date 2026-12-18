@@ -11,7 +11,7 @@ MODES = {
     "g": ("modes/g.md", "Г · Другу за столом"),
     "v": ("modes/v.md", "В · Провокация"),
 }
-DURATIONS = (15, 30, 45)
+DURATIONS = (15, 30, 45, 60)
 
 
 def mode_title(mode: str) -> str:

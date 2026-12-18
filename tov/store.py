@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 
@@ -44,6 +45,19 @@ SCHEMA = [
         body TEXT NOT NULL,
         created_at REAL NOT NULL,
         PRIMARY KEY (user_id, hash)
+    )""",
+    """CREATE TABLE IF NOT EXISTS reels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        idea_id INTEGER,
+        title TEXT NOT NULL,
+        raw_text TEXT NOT NULL,
+        seconds INTEGER NOT NULL,
+        mood TEXT NOT NULL,
+        state TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL
     )""",
     """CREATE TABLE IF NOT EXISTS pending (
         user_id INTEGER PRIMARY KEY,
@@ -98,6 +112,55 @@ class Store:
             "UPDATE ideas SET status=? WHERE user_id=? AND id=?", (status, user_id, idea_id)
         )
         return res.affected > 0
+
+    # --- рилсы-черновики: состояние блоков целиком, чтобы продолжить из бота или мини-апа ---
+    def save_reel(
+        self, user_id: int, *, title: str, raw_text: str, seconds: int, mood: str, state: dict,
+        reel_id: int | None = None, idea_id: int | None = None, status: str = "draft",
+    ) -> int:
+        now = time.time()
+        body = json.dumps(state, ensure_ascii=False)
+        if reel_id is not None:
+            res = self.db.execute(
+                "UPDATE reels SET title=?, raw_text=?, seconds=?, mood=?, state=?, status=?, updated_at=? "
+                "WHERE user_id=? AND id=?",
+                (title, raw_text, seconds, mood, body, status, now, user_id, reel_id),
+            )
+            if res.affected:
+                return reel_id
+            raise KeyError("reel not found")
+        res = self.db.execute(
+            "INSERT INTO reels (user_id, idea_id, title, raw_text, seconds, mood, state, status, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (user_id, idea_id, title, raw_text, seconds, mood, body, status, now, now),
+        )
+        return int(res.last_insert_rowid)
+
+    def get_reel(self, user_id: int, reel_id: int) -> dict | None:
+        rows = self.db.execute("SELECT * FROM reels WHERE user_id=? AND id=?", (user_id, reel_id)).rows
+        if not rows:
+            return None
+        row = dict(rows[0])
+        row["state"] = json.loads(row["state"])
+        return row
+
+    def list_reels(self, user_id: int, status: str | None = None, limit: int = 30) -> list[dict]:
+        sql = "SELECT id, idea_id, title, seconds, mood, status, updated_at FROM reels WHERE user_id=?"
+        params: list = [user_id]
+        if status:
+            sql += " AND status=?"
+            params.append(status)
+        sql += " ORDER BY updated_at DESC, id DESC LIMIT ?"
+        params.append(limit)
+        return self.db.execute(sql, params).rows
+
+    def set_reel_status(self, user_id: int, reel_id: int, status: str) -> bool:
+        return self.db.execute(
+            "UPDATE reels SET status=?, updated_at=? WHERE user_id=? AND id=?", (status, time.time(), user_id, reel_id)
+        ).affected > 0
+
+    def delete_reel(self, user_id: int, reel_id: int) -> None:
+        self.db.execute("DELETE FROM reels WHERE user_id=? AND id=?", (user_id, reel_id))
 
     # --- тексты ---
     def save_text(
