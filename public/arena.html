@@ -14,6 +14,7 @@
   .card b { display:block; margin-bottom:2px; } .meta { color:var(--mute); font-size:13px; margin-bottom:8px; } .err { color:#d33; }
   select { font:inherit; background:none; color:inherit; border:1px solid var(--line); border-radius:10px; padding:8px; }
 </style></head><body>
+<a href="/" id="back" style="display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none;font-weight:600">‹ Назад</a>
 <h1>Арена</h1><p class="sub">Одна диктовка, несколько моделей. Сравни тексты рядом.</p>
 <textarea id="t" placeholder="Вставь диктовку"></textarea>
 <div style="display:flex;gap:10px;margin-top:10px"><select id="sec"><option>15</option><option selected>30</option><option>45</option><option>60</option></select>
@@ -22,7 +23,7 @@
 <button class="go" id="go">Сравнить</button>
 <div id="out"></div>
 <script>
-const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); try { tg.BackButton.show(); tg.BackButton.onClick(() => { location.href = '/'; }); } catch (e) {} }
 const $ = id => document.getElementById(id);
 async function api(path, json) {
   const h = { 'X-Tg-Init-Data': tg ? tg.initData : '' }; if (json) h['Content-Type'] = 'application/json';
