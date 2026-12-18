@@ -268,13 +268,32 @@
   .tgt button { width:26px; height:26px; background:none; border:0; color:var(--mute); padding:0; display:grid; place-items:center; } .tgt svg { width:12px; height:12px; }
   #s2 { padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
   .lkrow, .lkrow span { white-space:nowrap; } .lkrow svg { width:18px; height:18px; flex:none; }
-  .rs { margin:14px 0; } .rs .rh { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:600; } .rs .rh b { font-size:20px; }
-  .rs .rb { height:6px; border-radius:3px; background:var(--soft); margin:6px 0 5px; overflow:hidden; } .rs .rb i { display:block; height:100%; border-radius:3px; background:var(--ink); }
+  /* оценка продюсера: кольцо, полоски, значки */
+  .rhead { display:flex; gap:18px; align-items:center; margin:6px 0 10px; }
+  .ring { position:relative; flex:none; width:112px; height:112px; } .ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+  .ring circle { fill:none; stroke-width:9; stroke-linecap:round; } .ring .rt { stroke:var(--soft); }
+  .ring .rf { stroke:var(--ink); stroke-dasharray:327; stroke-dashoffset:327; animation:ringfill 1.3s var(--ease) .2s forwards; }
+  .ring.hi .rf { stroke:var(--warm); } .ring.lo .rf { stroke:#c0261b; }
+  @keyframes ringfill { to { stroke-dashoffset:var(--off); } }
+  .ring .rn { position:absolute; inset:0; display:grid; place-content:center; text-align:center; } .ring .rn b { font-size:34px; letter-spacing:-.03em; line-height:1; } .ring .rn small { font-size:11px; color:var(--mute); margin-top:3px; }
+  .rv { font-size:19px; font-weight:600; line-height:1.3; letter-spacing:-.01em; opacity:0; animation:up .6s var(--ease) .5s forwards; }
+  @keyframes up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+  .rs { margin:13px 0; opacity:0; animation:up .55s var(--ease) calc(.7s + var(--i) * .13s) forwards; }
+  .rs .rh { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:600; } .rs .rh b { font-size:19px; font-variant-numeric:tabular-nums; }
+  .rs .rb { height:8px; border-radius:4px; background:var(--soft); margin:6px 0 5px; overflow:hidden; }
+  .rs .rb i { display:block; height:100%; width:0; border-radius:4px; background:var(--ink); animation:barw .9s var(--ease) calc(.8s + var(--i) * .13s) forwards; }
+  @keyframes barw { to { width:var(--w); } }
   .rs .rb i.lo { background:#c0261b; } .rs .rb i.hi { background:var(--warm); }
   .rs small { display:block; font-size:14px; line-height:1.4; color:var(--mute); }
-  .rv { font-size:19px; font-weight:600; line-height:1.3; letter-spacing:-.01em; margin:4px 0 8px; }
-  .rr { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 4px; } .rr span { font-size:13px; padding:7px 12px; border-radius:999px; border:1px solid var(--line); } .rr b { font-weight:600; }
-  .rfix { margin-top:18px; padding:14px; border-radius:14px; background:var(--soft); font-size:15px; line-height:1.45; } .rfix .mono { margin:0 0 6px; display:block; }
+  .rr { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 4px; }
+  .rr span { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:7px 12px 7px 9px; border-radius:999px; border:1px solid var(--line); animation:pop .5s var(--ease) calc(1.7s + var(--j) * .14s) both; }
+  .rr svg { width:15px; height:15px; flex:none; } .rr .u { color:var(--warm); } .rr .d { color:#c0261b; } .rr .e { color:var(--mute); } .rr b { font-weight:600; }
+  @keyframes pop { 0% { opacity:0; transform:scale(.5); } 70% { opacity:1; transform:scale(1.08); } 100% { transform:none; } }
+  .rfix { margin-top:18px; padding:14px; border-radius:14px; background:var(--soft); font-size:15px; line-height:1.45; opacity:0; animation:up .6s var(--ease) 2.1s forwards; } .rfix .mono { margin:0 0 6px; display:block; }
+  .rfix .qbtn { animation:glow 1.8s ease-in-out 2.9s infinite; }
+  @keyframes glow { 0%,100% { box-shadow:0 0 0 0 rgba(245,163,18,0); } 50% { box-shadow:0 0 0 6px rgba(245,163,18,.28); border-color:var(--warm); } }
+  .rwait { display:flex; align-items:flex-end; gap:5px; height:46px; margin:18px 0 10px; } .rwait i { width:7px; border-radius:4px; background:var(--ink); animation:eq 1s ease-in-out infinite; height:12px; }
+  @keyframes eq { 0%,100% { height:10px; opacity:.4; } 50% { height:42px; opacity:1; } }
   .tones { display:flex; flex-wrap:wrap; gap:8px; }
   .lkrow { display:flex; justify-content:space-between; align-items:center; margin-top:20px; padding:4px 4px 4px 14px; border:1px solid var(--line); border-radius:12px; min-height:48px; font-size:15px; }
   .lkrow button { background:none; border:0; color:var(--mute); font:600 15px inherit; min-height:44px; padding:0 14px; }
@@ -992,15 +1011,30 @@ $('tune').onclick = openTune;
 /* оценка как SMM-продюсер */
 function closeRate() { $('rateBg').classList.remove('on'); }
 $('rateBg').onclick = e => { if (e.target === $('rateBg')) closeRate(); };
+function countUp(el, to, dec, ms, delay) {
+  const t0 = performance.now() + delay; el.textContent = dec ? (0).toFixed(1) : '0';
+  const step = now => { const k = Math.max(0, Math.min(1, (now - t0) / ms)), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = dec ? v.toFixed(1) : String(Math.round(v)); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const ARROW = { u: '<path d="M7 17L17 7M9 7h8v8"/>', d: '<path d="M7 7l10 10M17 9v8H9"/>', e: '<path d="M5 12h14"/>' };
 $('rate').onclick = async () => {
   if (!S.script || S.busy) return; hap(); const body = $('rateBody'); $('rateBg').classList.add('on');
-  body.innerHTML = '<span class="mono">Продюсер смотрит</span><div class="skel" style="margin-top:14px"><i></i><i></i><i></i><i></i></div>';
+  body.innerHTML = '<span class="mono">Продюсер смотрит</span><div class="rwait">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i style="animation-delay:' + (i * .12) + 's"></i>').join('') + '</div>';
   try {
     const r = await api('/api/script/rate', { method: 'POST', json: { text: S.script.text, seconds: S.seconds } });
+    const avg = r.scores.reduce((a, x) => a + x.score, 0) / r.scores.length;
     body.innerHTML = '';
-    body.append(E('span', 'mono', 'Оценка продюсера · по тексту, ориентир'), E('div', 'rv', r.verdict));
-    r.scores.forEach(x => { const d = E('div', 'rs'); d.innerHTML = '<div class="rh"><span></span><b></b></div><div class="rb"><i></i></div><small></small>'; d.querySelector('span').textContent = x.title; d.querySelector('b').textContent = x.score + '/10'; const f = d.querySelector('i'); f.style.width = x.score * 10 + '%'; f.className = x.score <= 4 ? 'lo' : x.score >= 8 ? 'hi' : ''; d.querySelector('small').textContent = x.note; body.append(d); });
-    const rr = E('div', 'rr'); r.reach.forEach(x => { const sp = E('span'); sp.innerHTML = x.title + ': <b></b>'; sp.querySelector('b').textContent = x.value; rr.append(sp); }); body.append(rr);
+    const head = E('div', 'rhead'), ring = E('div', 'ring' + (avg >= 7 ? ' hi' : avg < 5 ? ' lo' : ''));
+    ring.innerHTML = '<svg viewBox="0 0 120 120"><circle class="rt" cx="60" cy="60" r="52"/><circle class="rf" cx="60" cy="60" r="52"/></svg><div class="rn"><b>0</b><small>из 10</small></div>';
+    ring.querySelector('.rf').style.setProperty('--off', (327 * (1 - avg / 10)).toFixed(1));
+    const side = E('div'); side.append(E('span', 'mono', 'Оценка продюсера · по тексту'), E('div', 'rv', r.verdict)); head.append(ring, side); body.append(head);
+    countUp(ring.querySelector('b'), avg, true, 1300, 200);
+    r.scores.forEach((x, i) => { const d = E('div', 'rs'); d.style.setProperty('--i', i);
+      d.innerHTML = '<div class="rh"><span></span><b>0</b></div><div class="rb"><i></i></div><small></small>'; d.querySelector('span').textContent = x.title; d.querySelector('small').textContent = x.note;
+      const f = d.querySelector('i'); f.style.setProperty('--w', x.score * 10 + '%'); f.className = x.score <= 4 ? 'lo' : x.score >= 8 ? 'hi' : ''; body.append(d);
+      countUp(d.querySelector('b'), x.score, false, 900, 800 + i * 130); });
+    const rr = E('div', 'rr'); r.reach.forEach((x, j) => { const k = x.value.startsWith('выше') ? 'u' : x.value.startsWith('ниже') ? 'd' : 'e'; const sp = E('span'); sp.style.setProperty('--j', j);
+      sp.innerHTML = '<svg class="' + k + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + ARROW[k] + '</svg>' + x.title + ': <b></b>'; sp.querySelector('b').textContent = x.value; rr.append(sp); }); body.append(rr);
     const fx = E('div', 'rfix'); fx.append(E('span', 'mono', 'Главная правка'), E('div', null, r.fix));
     const go = E('button', 'qbtn', 'Исправить это'); go.style.marginTop = '12px'; go.onclick = () => { closeRate(); refine(r.fix); };
     fx.append(go); body.append(fx);
