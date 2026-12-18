@@ -422,7 +422,7 @@ class Writer:
 
     def script(self, user_id: int, text: str, seconds: int) -> dict:
         lo = scr.target(seconds, self.settings.words_per_second)[0]
-        out, roles = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text, int(lo * 0.8))
+        out, roles = self._script_ask(user_id, scr.build_message(text, seconds, self.settings.words_per_second), text, int(lo * 0.65))
         return self._script_result(out, roles)
 
     def rewrite_script(self, user_id: int, text: str, draft: str, instruction: str, seconds: int,
@@ -432,7 +432,7 @@ class Writer:
         have = {ln.strip() for ln in draft.split("\n")}
         locked = [x.strip() for x in (locked or []) if x.strip() and x.strip() in have]  # только то, что реально есть в тексте
         msg = scr.build_revise(text, scr.tagged(draft, roles), instruction, seconds, self.settings.words_per_second, locked)
-        out, new_roles = self._script_ask(user_id, msg, text, int(lo * 0.8) if instruction.startswith(scr.RESIZE) else 0, locked, draft)
+        out, new_roles = self._script_ask(user_id, msg, text, int(lo * 0.65) if instruction.startswith(scr.RESIZE) else 0, locked, draft)
         return self._script_result(out, new_roles)
 
     def rewrite_line(self, user_id: int, text: str, draft: str, index: int, instruction: str, seconds: int,

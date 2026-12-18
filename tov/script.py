@@ -17,6 +17,8 @@ QUICK = {
 }
 
 _DIGITS = re.compile(r"\d+")
+# книжные слова и штампы: если их не было в диктовке, модель их выдумала, и текст звучит как нейросетевой пафос
+_POMP = ("итерац", "парадигм", "трансформац", "масштабир", "экосистем", "инсайт", "синерги", "ценност", "мышлени", "гаснет", "тухнет", "разваливают", "оптимизац", "эффективност", "потенциал", "достигн")
 
 
 def _voice(spec_dir: Path) -> str:
@@ -134,7 +136,11 @@ def problems(out: str, source: str, min_words: int = 0, locked: list[str] | None
     if locked and lost_locked(out, locked):
         found.append("потеряны зафиксированные строки, их нужно оставить дословно")
     if min_words and spec.wc(out) < min_words:
-        found.append(f"слишком коротко: {spec.wc(out)} слов, нужно не меньше {min_words}. Развей его мысль (почему, контраст, следствие), без новых фактов")
+        found.append(f"слишком коротко: {spec.wc(out)} слов, нужно не меньше {min_words}. Добери только его собственными словами: договори его мысль простыми словами, вернись к хуку. Новых образов и мыслей не добавляй")
+    low, srcl = out.lower(), source.lower()
+    pomp = sorted({w for w in _POMP if w in low and w not in srcl})
+    if pomp:
+        found.append("книжные слова и красивости, которых он не говорил (" + ", ".join(pomp) + "): замени простыми словами из его речи")
     src = set(_DIGITS.findall(source))
     if any(d not in src for d in _DIGITS.findall(out)):
         found.append("выдуманные цифры")
