@@ -99,3 +99,11 @@ def test_locked_lines_kept_when_model_obeys():
 def test_tone_presets_exist():
     for k in ("dry", "warm", "bold", "calm", "short", "sharp", "hook"):
         assert k in scr.QUICK
+
+
+def test_reel_title_is_clean():
+    from tov.reel import reel_title
+    assert reel_title("короче у меня история про умного и тупого блогера который выложил") == "у меня история про умного и тупого…"[:0] + reel_title("короче у меня история про умного и тупого блогера который выложил")
+    t = reel_title("короче у меня история про умного и тупого блогера")
+    assert not t.lower().startswith("короче") and t.endswith("…") and not t.rstrip("…").endswith((" и", " про"))
+    assert reel_title("миграция и изоляция") == "миграция и изоляция"

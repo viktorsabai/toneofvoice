@@ -229,8 +229,11 @@
   .script p.lk { background:var(--soft); }
   .script p .lki { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:18px; height:18px; opacity:0; transition:opacity .2s; }
   .script p.lk .lki { opacity:.85; }
+  @keyframes line { from { opacity:0; transform:translateY(8px); filter:blur(4px); } to { opacity:1; transform:none; filter:none; } }
+  .script.fresh p { animation:line .55s var(--ease) both; }
   .lkhint { font-size:13px; color:var(--mute); margin:2px 0 0; }
-  .quick { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 0; }
+  .quick { display:flex; gap:8px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:12px calc(var(--side) * -1) 0; padding:0 var(--side); }
+  .quick::-webkit-scrollbar { display:none; } .qbtn { flex:none; }
   #qRow { margin-top:18px; }
   .qbtn { border:1px solid var(--line); background:transparent; border-radius:999px; min-height:40px; padding:0 16px; font:600 15px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; cursor:pointer; }
   .qbtn:active { background:var(--soft); }
@@ -265,7 +268,7 @@
       <div class="timer mono" id="timer">&nbsp;</div>
       <div class="status" id="status"></div>
     </div>
-    <div class="alt"><button class="ib" id="typeToggle" data-ic="kbd" aria-label="Написать текстом"></button><button class="ib" id="saveIdea" data-ic="bookmark" aria-label="Сохранить в идеи"></button></div>
+    <div class="alt"><button class="ib" id="typeToggle" data-ic="kbd" aria-label="Написать текстом"></button><button class="ib" id="clearIdea" data-ic="x" aria-label="Очистить текст" style="display:none"></button><button class="ib" id="saveIdea" data-ic="bookmark" aria-label="Сохранить в идеи"></button></div>
     <div class="field" id="field">
       <textarea id="thought" aria-label="Мысль" placeholder="мысль, идея или просто разговор, как есть"></textarea>
     </div>
@@ -428,7 +431,7 @@ function setSeg(segId, idx) { const i = $(segId).querySelector('i'); if (i) i.st
 
 /* экран «Создать»: наговорил -> сразу готовый текст, дальше короткие правки */
 function setMode() { agentGreet(); updateNext(); }
-function updateNext() { $('next1').disabled = !$('thought').value.trim(); }
+function updateNext() { const has = !!$('thought').value.trim(); $('next1').disabled = !has; $('clearIdea').style.display = has ? '' : 'none'; }
 
 /* ---------- запись с волной ---------- */
 const BARS = 28;
@@ -522,6 +525,7 @@ function agentSay(text, thinkMs) {
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const plural = (n, a) => a[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2];
+const nice = t => { let w = t.replace(/[«»"]/g, '').trim().split(/\s+/); while (w.length > 2 && /^(короче|ну|так|вот|слушай|типа)$/i.test(w[0])) w.shift(); const cut = w.length > 6; w = w.slice(0, 6); while (w.length > 2 && /^(и|а|в|во|с|со|у|к|о|об|на|по|про|за|из|от|до|но|что|как|то|же|бы|ли)$/i.test(w[w.length - 1])) w.pop(); return w.join(' ') + (cut ? '…' : ''); };
 function agentGreet() {
   const h = new Date().getHours(), c = S.ctx || { drafts: 0, ideas: 0, last: '' };
   const part = h < 5 ? 'Ночь' : h < 12 ? 'Утро' : h < 18 ? 'День' : 'Вечер';
@@ -529,7 +533,7 @@ function agentGreet() {
   const L = [];
   L.push(`${part}, ${clock}. Хватит откладывать, говори как думаешь.`, 'Мысль, идея или просто бурчание. Разберусь сам.', 'Соберись. Одна кнопка, одна мысль.');
   if (c.drafts) L.push(`В черновиках ${c.drafts} ${plural(c.drafts, ['рилс','рилса','рилсов'])}. Доделаем или пишем новое?`);
-  if (c.last) L.push(`«${c.last}» ждёт в черновиках. Вернёмся к нему?`);
+  if (c.last) L.push(`«${nice(c.last)}» ждёт в черновиках. Вернёмся к нему?`);
   if (c.ideas) L.push(`В идеях лежит ${c.ideas}. Дожмём хоть одну?`);
   agentSay(pick(L));
 }
@@ -540,6 +544,7 @@ async function loadCtx() {
     S.ctx = { drafts: d.length, ideas: i.ideas.length, last: d.length ? d[0].title : '' };
   } catch (e) {}
 }
+$('clearIdea').onclick = () => { hap(); $('thought').value = ''; updateNext(); $('thought').focus(); };
 $('next1').onclick = () => { hap(); const text = $('thought').value.trim(); if (!text) return; S.origin = 1; startProducer(text); };
 
 /* ---------- рилс по блокам ---------- */
@@ -842,7 +847,7 @@ async function runScript(path, json) {
   S.busy = true; renderScript();
   try { S.script = await api(path, { method: 'POST', json }); }
   catch (e) { toast(e.message, true); if (!S.script) { S.busy = false; clearInterval(waitT); go(1); return; } }
-  S.busy = false; renderScript();
+  S.busy = false; S.fresh = true; renderScript();
 }
 function renderScript() {
   const body = $('dBody'), tag = $('dTag'); body.innerHTML = ''; clearInterval(waitT);
@@ -853,10 +858,12 @@ function renderScript() {
     waitT = setInterval(() => { i = (i + 1) % WAIT.length; tag.textContent = WAIT[i]; }, 2200);
     if (!S.script) { const k = E('div', 'skel'); k.innerHTML = '<i></i><i></i><i></i><i></i>'; body.append(k); return; }
   } else tag.textContent = '≈ ' + S.script.seconds + ' с · ' + S.script.words + ' слов';
-  const d = E('div', 'script'); if (S.busy) d.style.opacity = .4;
+  const d = E('div', 'script' + (S.fresh && !S.busy ? ' fresh' : '')); if (S.busy) d.style.opacity = .4;
+  const fresh = S.fresh && !S.busy; if (fresh) S.fresh = false;
   S.script.text.split('\n').forEach((ln, i) => {
     const p = E('p', (i ? '' : 'h') + (S.locked.has(ln) ? ' lk' : ''), ln); p.insertAdjacentHTML('beforeend', '<span class="lki">' + ic('lock') + '</span>');
     p.onclick = () => { if (S.busy) return; hap(); S.locked.has(ln) ? S.locked.delete(ln) : S.locked.add(ln); renderScript(); };
+    if (fresh) p.style.animationDelay = (i * 110) + 'ms';
     d.append(p);
   });
   body.append(d);
