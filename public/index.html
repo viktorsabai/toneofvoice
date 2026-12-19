@@ -266,15 +266,34 @@
   .tgt { display:none; align-self:flex-start; align-items:center; gap:4px; height:30px; padding:0 4px 0 12px; border:1px solid var(--ink); border-radius:15px; font:600 12px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; }
   .tgt.on { display:flex; }
   .tgt button { width:26px; height:26px; background:none; border:0; color:var(--mute); padding:0; display:grid; place-items:center; } .tgt svg { width:12px; height:12px; }
-  #s2 { padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
+  #s2 { padding-bottom:calc(262px + env(safe-area-inset-bottom)); }
   .lkrow, .lkrow span { white-space:nowrap; } .lkrow svg { width:18px; height:18px; flex:none; }
-  .rs { margin:14px 0; } .rs .rh { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:600; } .rs .rh b { font-size:20px; }
-  .rs .rb { height:6px; border-radius:3px; background:var(--soft); margin:6px 0 5px; overflow:hidden; } .rs .rb i { display:block; height:100%; border-radius:3px; background:var(--ink); }
+  /* оценка продюсера: кольцо, полоски, значки */
+  .rhead { display:flex; gap:18px; align-items:center; margin:6px 0 10px; }
+  .ring { position:relative; flex:none; width:112px; height:112px; } .ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+  .ring circle { fill:none; stroke-width:9; stroke-linecap:round; } .ring .rt { stroke:var(--soft); }
+  .ring .rf { stroke:var(--ink); stroke-dasharray:327; stroke-dashoffset:327; animation:ringfill 1.3s var(--ease) .2s forwards; }
+  .ring.hi .rf { stroke:var(--warm); } .ring.lo .rf { stroke:#c0261b; }
+  @keyframes ringfill { to { stroke-dashoffset:var(--off); } }
+  .ring .rn { position:absolute; inset:0; display:grid; place-content:center; text-align:center; } .ring .rn b { font-size:34px; letter-spacing:-.03em; line-height:1; } .ring .rn small { font-size:11px; color:var(--mute); margin-top:3px; }
+  .rv { font-size:19px; font-weight:600; line-height:1.3; letter-spacing:-.01em; opacity:0; animation:up .6s var(--ease) .5s forwards; }
+  @keyframes up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+  .rs { margin:13px 0; opacity:0; animation:up .55s var(--ease) calc(.7s + var(--i) * .13s) forwards; }
+  .rs .rh { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:600; } .rs .rh b { font-size:19px; font-variant-numeric:tabular-nums; }
+  .rs .rb { height:8px; border-radius:4px; background:var(--soft); margin:6px 0 5px; overflow:hidden; }
+  .rs .rb i { display:block; height:100%; width:0; border-radius:4px; background:var(--ink); animation:barw .9s var(--ease) calc(.8s + var(--i) * .13s) forwards; }
+  @keyframes barw { to { width:var(--w); } }
   .rs .rb i.lo { background:#c0261b; } .rs .rb i.hi { background:var(--warm); }
   .rs small { display:block; font-size:14px; line-height:1.4; color:var(--mute); }
-  .rv { font-size:19px; font-weight:600; line-height:1.3; letter-spacing:-.01em; margin:4px 0 8px; }
-  .rr { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 4px; } .rr span { font-size:13px; padding:7px 12px; border-radius:999px; border:1px solid var(--line); } .rr b { font-weight:600; }
-  .rfix { margin-top:18px; padding:14px; border-radius:14px; background:var(--soft); font-size:15px; line-height:1.45; } .rfix .mono { margin:0 0 6px; display:block; }
+  .rr { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 4px; }
+  .rr span { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:7px 12px 7px 9px; border-radius:999px; border:1px solid var(--line); animation:pop .5s var(--ease) calc(1.7s + var(--j) * .14s) both; }
+  .rr svg { width:15px; height:15px; flex:none; } .rr .u { color:var(--warm); } .rr .d { color:#c0261b; } .rr .e { color:var(--mute); } .rr b { font-weight:600; }
+  @keyframes pop { 0% { opacity:0; transform:scale(.5); } 70% { opacity:1; transform:scale(1.08); } 100% { transform:none; } }
+  .rfix { margin-top:18px; padding:14px; border-radius:14px; background:var(--soft); font-size:15px; line-height:1.45; opacity:0; animation:up .6s var(--ease) 2.1s forwards; } .rfix .mono { margin:0 0 6px; display:block; }
+  .rfix .qbtn { animation:glow 1.8s ease-in-out 2.9s infinite; }
+  @keyframes glow { 0%,100% { box-shadow:0 0 0 0 rgba(245,163,18,0); } 50% { box-shadow:0 0 0 6px rgba(245,163,18,.28); border-color:var(--warm); } }
+  .rwait { display:flex; align-items:flex-end; gap:5px; height:46px; margin:18px 0 10px; } .rwait i { width:7px; border-radius:4px; background:var(--ink); animation:eq 1s ease-in-out infinite; height:12px; }
+  @keyframes eq { 0%,100% { height:10px; opacity:.4; } 50% { height:42px; opacity:1; } }
   .tones { display:flex; flex-wrap:wrap; gap:8px; }
   .lkrow { display:flex; justify-content:space-between; align-items:center; margin-top:20px; padding:4px 4px 4px 14px; border:1px solid var(--line); border-radius:12px; min-height:48px; font-size:15px; }
   .lkrow button { background:none; border:0; color:var(--mute); font:600 15px inherit; min-height:44px; padding:0 14px; }
@@ -293,13 +312,52 @@
   .st.ok i { background:var(--ink); border-color:var(--ink); color:var(--bg); } .st.ok i svg { width:14px; height:14px; stroke-width:3; }
   @keyframes pulse2 { 50% { opacity:.3; } }
   .lsk { display:grid; gap:7px; padding:6px 0; } .lsk i { height:18px; border-radius:8px; background:linear-gradient(90deg,var(--soft) 25%,rgba(127,127,127,.18) 50%,var(--soft) 75%); background-size:300% 100%; animation:sh 1.3s linear infinite; } .lsk i + i { width:62%; }
+
+  /* v4: рейл удержания */
+  .script { position:relative; padding-left:22px; }
+  .script::before { content:""; position:absolute; left:6px; top:14px; bottom:30px; width:2px; background:var(--line); border-radius:1px; }
+  .script p::before { content:""; position:absolute; left:-12px; top:9px; width:10px; height:10px; border-radius:50%; background:var(--ink); box-shadow:0 0 0 3px var(--bg); }
+  .script p .rl { opacity:1; }
+  .lt { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; background:var(--soft); color:var(--ink); font-size:10px; letter-spacing:.05em; text-transform:none; font-weight:600; }
+  .lt.w { background:rgba(192,38,27,.14); color:var(--danger); }
+  .dock .reelrow { display:flex; gap:8px; }
+  .dock .reelrow .btn { height:48px; gap:10px; }
+  .dock .reelrow svg { width:20px; height:20px; }
+  .rdelta { display:inline-flex; align-items:center; gap:4px; margin-top:6px; font:600 12px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; color:#1a7f37; }
+  .rdelta svg { width:14px; height:14px; }
+  .rnote { margin-top:14px; font-size:12px; color:var(--mute); text-align:center; }
+  .rfix .qbtn { display:inline-flex; align-items:center; gap:8px; } .rfix .qbtn svg { width:18px; height:18px; }
+  /* v4: кружок с суфлёром */
+  .tp { position:fixed; inset:0; z-index:60; background:#0b0b0c; color:#f2f2f3; display:none; flex-direction:column; align-items:center; padding:calc(10px + var(--top)) 20px calc(18px + env(safe-area-inset-bottom)); }
+  .tp.on { display:flex; }
+  .tp-top { width:100%; display:flex; align-items:center; justify-content:space-between; }
+  .tp-top .mono { color:#8e8e93; }
+  .tp .ib { width:44px; height:44px; border-radius:12px; border:1px solid #2a2a2e; background:#141416; color:#d6d6d9; display:grid; place-items:center; padding:0; }
+  .tp .ib svg { width:20px; height:20px; }
+  .tp-txt { position:relative; width:100%; height:176px; margin-top:12px; overflow:hidden; -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent); mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent); }
+  .tp-in { padding:62px 0; text-align:center; font:600 22px/1.4 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; letter-spacing:-.01em; transition:transform .35s cubic-bezier(.2,.7,.2,1); }
+  .tp-in p { margin:0 0 10px; } .tp-in .w { color:#55555a; transition:color .2s; } .tp-in .w.d { color:#8e8e93; } .tp-in .w.c { color:#fff; }
+  .tp-cam { position:relative; width:min(72vw,300px); height:min(72vw,300px); margin-top:14px; flex:none; }
+  .tp-ring { position:absolute; inset:-8px; width:calc(100% + 16px); height:calc(100% + 16px); transform:rotate(-90deg); }
+  .tp-ring circle { fill:none; stroke-width:3; } .tp-ring .a { stroke:#2a2a2e; } .tp-ring .b { stroke:#7a63e0; stroke-linecap:round; stroke-dasharray:603; stroke-dashoffset:603; }
+  .tp-cam video { width:100%; height:100%; border-radius:50%; object-fit:cover; background:#1c1c1e; display:block; transform:scaleX(-1); }
+  .tp-cam video.rev { transform:none; }
+  .tp-cd { position:absolute; inset:0; display:grid; place-items:center; font:700 84px -apple-system,system-ui,sans-serif; color:#fff; text-shadow:0 2px 20px rgba(0,0,0,.5); pointer-events:none; }
+  .tp-ctl { width:100%; margin-top:auto; display:flex; align-items:center; justify-content:space-between; }
+  .tp-pace { display:flex; align-items:center; gap:2px; color:#8e8e93; font-size:12px; min-width:116px; }
+  .tp-pace .ib { width:36px; height:36px; border:0; background:none; }
+  .tp-rec { width:68px; height:68px; border-radius:50%; border:3px solid #fff; background:none; display:grid; place-items:center; padding:0; }
+  .tp-rec i { width:48px; height:48px; border-radius:50%; background:#e5484d; transition:all .2s; } .tp-rec.live i { width:24px; height:24px; border-radius:7px; }
+  .tp-side { min-width:116px; display:flex; justify-content:flex-end; gap:8px; }
+  .tp-note { margin-top:10px; font-size:11px; color:#8e8e93; text-align:center; min-height:14px; }
+  .tp.done .tp-txt, .tp.done .tp-pace { visibility:hidden; }
 </style>
 </head>
 <body>
 <div id="app">
   <div class="top">
     <button id="back" aria-label="Назад" style="visibility:hidden"><svg style="width:26px;height:26px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div style="display:flex;gap:8px"><button class="ib" id="rate" data-ic="gauge" aria-label="Оценить как продюсер" style="visibility:hidden"></button><button class="ib acc" id="gen" data-ic="copy" aria-label="Скопировать текст" style="visibility:hidden"></button></div>
+    <div style="display:flex;gap:8px"><button class="ib" id="rate" data-ic="gauge" aria-label="Оценить как продюсер" style="display:none"></button><button class="ib acc" id="gen" data-ic="copy" aria-label="Скопировать текст" style="visibility:hidden"></button></div>
   </div>
 
   <section class="screen on tabbed" id="s1">
@@ -325,11 +383,12 @@
   </section>
 
   <div class="dock" id="dock">
+    <div class="reelrow"><button class="btn" id="rate2" aria-label="Оценка продюсера"><span data-ic="gauge"></span>Оценка</button><button class="btn main" id="reel" aria-label="Записать кружок" style="flex:2"><span data-ic="video"></span>Записать кружок</button></div>
     <div class="quick" id="qRow">
-      <button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button><button class="qbtn" data-q="dry">Суше</button><button class="qbtn" data-q="warm">Теплее</button>
+      <button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button>
     </div>
     <div class="tgt" id="tgt"><span id="tgtT"></span><button id="tgtX" aria-label="Отменить правку строки" data-ic="x"></button></div>
-    <div class="askrow"><button class="ib" id="tune" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
+    <div class="askrow"><button class="ib" id="tune" style="display:none" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
   </div>
 
   <div class="sheet-bg" id="rateBg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="rateBody"></div></div></div>
@@ -358,7 +417,7 @@
   </section>
 
   <section class="screen tabbed" id="s5">
-    <h1>Профиль</h1>
+    <h1>Настройки</h1>
     <span class="mono sec">Длина и настроение по умолчанию</span>
     <div class="dur" id="seg2"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div>
     <div class="strip wrap" id="moodPref"></div>
@@ -387,12 +446,19 @@
   <nav class="tabs on" id="tabs" aria-label="Разделы">
     <button data-t="1" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Создать</button>
     <button data-t="4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Библиотека</button>
-    <button data-t="5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
+    <button data-t="5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Настройки</button>
   </nav>
   <div class="sel" id="sel"><button id="markOwn">Моё</button><button id="markForeign">Чужое</button></div>
 
   <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
   <div class="toast" id="toast"></div>
+  <div class="tp" id="tp" role="dialog" aria-modal="true" aria-label="Кружок с суфлёром">
+    <div class="tp-top"><button class="ib" id="tpX" data-ic="x" aria-label="Закрыть"></button><span class="mono" id="tpT">Кружок</span><button class="ib" id="tpFlip" data-ic="flip" aria-label="Другая камера"></button></div>
+    <div class="tp-txt"><div class="tp-in" id="tpIn"></div></div>
+    <div class="tp-cam"><svg class="tp-ring" viewBox="0 0 200 200"><circle class="a" cx="100" cy="100" r="96"/><circle class="b" id="tpRing" cx="100" cy="100" r="96"/></svg><video id="tpV" playsinline muted autoplay></video><div class="tp-cd" id="tpCd"></div></div>
+    <div class="tp-ctl"><div class="tp-pace" id="tpPace"><button class="ib" id="tpSlow" data-ic="minus" aria-label="Медленнее"></button><span id="tpWpm"></span><button class="ib" id="tpFast" data-ic="plus" aria-label="Быстрее"></button></div><button class="tp-rec" id="tpRec" aria-label="Запись"><i></i></button><div class="tp-side" id="tpSide"><button class="ib" id="tpAgain" data-ic="refresh" aria-label="Переснять" style="display:none"></button><button class="ib" id="tpSave" data-ic="download" aria-label="Сохранить" style="display:none"></button></div></div>
+    <div class="tp-note" id="tpNote"></div>
+  </div>
   <div class="copybox" id="copybox"><div><div class="mono">Выдели и скопируй</div><textarea id="copyArea" readonly></textarea><button class="btn main" id="copyClose" style="width:100%">Готово</button></div></div>
 </div>
 <script>
@@ -429,6 +495,7 @@ const IC = {
   stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
   gauge:'<path d="M5 20V11M12 20V4M19 20v-6"/>', sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
 };
+{ const X = { video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>', wand:'<path d="M5 19L16 8M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM18 12l.7 1.3 1.3.7-1.3.7-.7 1.3-.7-1.3-1.3-.7 1.3-.7z"/>', flip:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>', download:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', minus:'<path d="M5 12h14"/>', plus:'<path d="M12 5v14M5 12h14"/>' }; for (const k in X) if (!IC[k]) IC[k] = X[k]; }
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = ic(e.dataset.ic));
 const WPS = 2.7;
@@ -519,13 +586,14 @@ $('rec').onclick = async () => {
       stream.getTracks().forEach(t => t.stop()); stopVisual();
       $('rec').classList.remove('live'); $('timer').innerHTML = '&nbsp;';
       const type = mediaRec.mimeType || mime || 'audio/webm';
-      const blob = new Blob(chunks, { type });
+      const blob = new Blob(chunks, { type }); S.dictSec = (Date.now() - t0) / 1000;
       const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
       const fd = new FormData(); fd.append('file', blob, 'voice.' + ext);
       $('status').textContent = 'распознаю…';
       try {
         const { text } = await api('/api/voice', { method: 'POST', body: fd });
         const t = $('thought'); t.value = (t.value ? t.value.trim() + '\n' : '') + text;
+        if (S.dictSec > 4) S.pace = Math.max(1.6, Math.min(3.6, nwords(text) / S.dictSec));
         $('field').classList.add('on'); $('status').textContent = '';
         updateNext(); go(1); hap('light');
       } catch (e) { $('status').textContent = ''; toast('Не распознал: ' + e.message, true); }
@@ -897,7 +965,7 @@ const nwords = t => (t.match(/\S+/g) || []).length;
 function dockState() {
   const on = S.step === 2 && !!S.script;
   $('dock').classList.toggle('on', on);
-  $('gen').style.visibility = on && !S.busy ? 'visible' : 'hidden'; $('rate').style.visibility = on && !S.busy ? 'visible' : 'hidden';
+  $('gen').style.visibility = on && !S.busy ? 'visible' : 'hidden'; $('rate2').disabled = $('reel').disabled = !on || S.busy;
 }
 async function startProducer(text) {
   S.dictation = text; S.script = null; S.locked = new Set(); S.sel = null; S.target = null; S.pend = null; go(2);
@@ -931,6 +999,23 @@ function typeIn(tns, lines) {
   };
   tick();
 }
+function loopTags(lines) {
+  const W = t => (t.toLowerCase().match(/[а-яёa-z]{4,}/g) || []);
+  const chg = /(^|[\s,—:;-])(но|а вот|зато|поэтому|только|вдруг|однако|правда|оказалось|хотя)(?=[\s,.!?—:;]|$)|\d/i;
+  const first = new Set(W(lines[0] || '')); let flat = 0, cum = 0; const out = [];
+  lines.forEach((ln, i) => {
+    const n = nwords(ln), a = Math.round(cum / WPS), b = Math.max(a + 1, Math.round((cum + n) / WPS)); cum += n;
+    let tag = '', warn = false;
+    if (i === 0) tag = 'хук';
+    else if (i === lines.length - 1 && lines.length > 2 && W(ln).filter(w => first.has(w)).length >= 2) tag = 'возврат к хуку';
+    else if (i <= 1 && /\?/.test(ln)) tag = 'открытая петля';
+    else if (chg.test(ln)) tag = 'смена';
+    if (i > 0 && !tag) flat++; else flat = 0;
+    if (flat >= 3) { tag = 'провисает'; warn = true; }
+    out.push({ a, b, tag, warn });
+  });
+  return out;
+}
 function renderScript() {
   const body = $('dBody'), tag = $('dTag'); body.innerHTML = ''; dockState(); typeTok++;
   document.querySelectorAll('[data-q]').forEach(b => b.disabled = S.busy || !S.script);
@@ -942,11 +1027,12 @@ function renderScript() {
   const d = E('div', 'script'); if (S.busy && S.pend == null) d.style.opacity = .4;
   const fresh = S.fresh && !S.busy; if (fresh) S.fresh = false;
   const RT = { 'ХУК': 'Хук', 'СУТЬ': 'Суть', 'ПОВОРОТ': 'Поворот', 'ТОЧКА': 'Точка' };
-  const lines = S.script.text.split('\n'), tns = [];
+  const lines = S.script.text.split('\n'), tns = [], LT = loopTags(lines);
   lines.forEach((ln, i) => {
     const sel = S.sel === i, lk = S.locked.has(ln);
     const p = E('p', (i ? '' : 'h') + (lk ? ' lk' : '') + (sel ? ' cur' : '') + (lk && S.pop === ln ? ' pop' : ''));
-    p.append(E('span', 'rl mono', RT[(S.script.roles || [])[i]] || ''));
+    { const lt = LT[i], rl = E('span', 'rl mono', (RT[(S.script.roles || [])[i]] || '') + (RT[(S.script.roles || [])[i]] ? ' · ' : '') + lt.a + '–' + lt.b + ' с');
+      if (lt.tag) rl.append(E('span', 'lt' + (lt.warn ? ' w' : ''), lt.tag)); p.append(rl); }
     if (S.busy && S.pend === i) { const k = E('div', 'lsk'); k.innerHTML = '<i></i><i></i>'; p.append(k); p.append(document.createTextNode('')); }
     else { const tn = document.createTextNode(ln); tns[i] = tn; p.append(tn); p.insertAdjacentHTML('beforeend', '<span class="lki">' + ic('lock') + '</span>'); }
     p.onclick = () => { if (S.busy) return; hap(); S.sel = sel ? null : i; S.pop = null; renderScript(); };
@@ -992,18 +1078,36 @@ $('tune').onclick = openTune;
 /* оценка как SMM-продюсер */
 function closeRate() { $('rateBg').classList.remove('on'); }
 $('rateBg').onclick = e => { if (e.target === $('rateBg')) closeRate(); };
+function countUp(el, to, dec, ms, delay) {
+  const t0 = performance.now() + delay; el.textContent = dec ? (0).toFixed(1) : '0';
+  const step = now => { const k = Math.max(0, Math.min(1, (now - t0) / ms)), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = dec ? v.toFixed(1) : String(Math.round(v)); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const ARROW = { u: '<path d="M7 17L17 7M9 7h8v8"/>', d: '<path d="M7 7l10 10M17 9v8H9"/>', e: '<path d="M5 12h14"/>' };
 $('rate').onclick = async () => {
-  if (!S.script || S.busy) return; hap(); const body = $('rateBody'); $('rateBg').classList.add('on');
-  body.innerHTML = '<span class="mono">Продюсер смотрит</span><div class="skel" style="margin-top:14px"><i></i><i></i><i></i><i></i></div>';
+  if (!S.script || S.busy) return; hap(); const prev = S.rateBefore; S.rateBefore = null; $('rateBg').querySelector('.sheet').scrollTop = 0; const body = $('rateBody'); $('rateBg').classList.add('on');
+  body.innerHTML = '<span class="mono">Продюсер смотрит</span><div class="rwait">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i style="animation-delay:' + (i * .12) + 's"></i>').join('') + '</div>';
   try {
     const r = await api('/api/script/rate', { method: 'POST', json: { text: S.script.text, seconds: S.seconds } });
+    const avg = r.scores.reduce((a, x) => a + x.score, 0) / r.scores.length;
     body.innerHTML = '';
-    body.append(E('span', 'mono', 'Оценка продюсера · по тексту, ориентир'), E('div', 'rv', r.verdict));
-    r.scores.forEach(x => { const d = E('div', 'rs'); d.innerHTML = '<div class="rh"><span></span><b></b></div><div class="rb"><i></i></div><small></small>'; d.querySelector('span').textContent = x.title; d.querySelector('b').textContent = x.score + '/10'; const f = d.querySelector('i'); f.style.width = x.score * 10 + '%'; f.className = x.score <= 4 ? 'lo' : x.score >= 8 ? 'hi' : ''; d.querySelector('small').textContent = x.note; body.append(d); });
-    const rr = E('div', 'rr'); r.reach.forEach(x => { const sp = E('span'); sp.innerHTML = x.title + ': <b></b>'; sp.querySelector('b').textContent = x.value; rr.append(sp); }); body.append(rr);
+    const head = E('div', 'rhead'), ring = E('div', 'ring' + (avg >= 7 ? ' hi' : avg < 5 ? ' lo' : ''));
+    ring.innerHTML = '<svg viewBox="0 0 120 120"><circle class="rt" cx="60" cy="60" r="52"/><circle class="rf" cx="60" cy="60" r="52"/></svg><div class="rn"><b>0</b><small>из 10</small></div>';
+    ring.querySelector('.rf').style.setProperty('--off', (327 * (1 - avg / 10)).toFixed(1));
+    const side = E('div'); side.append(E('span', 'mono', 'Оценка продюсера · по тексту'), E('div', 'rv', r.verdict));
+    if (prev != null && Math.abs(avg - prev) >= 0.05) { const d = E('div', 'rdelta'); d.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + ARROW[avg > prev ? 'u' : 'd'] + '</svg>'; d.append(document.createTextNode('было ' + prev.toFixed(1))); if (avg < prev) d.style.color = 'var(--danger)'; side.append(d); }
+    head.append(ring, side); body.append(head);
+    countUp(ring.querySelector('b'), avg, true, 1300, 200);
+    r.scores.forEach((x, i) => { const d = E('div', 'rs'); d.style.setProperty('--i', i);
+      d.innerHTML = '<div class="rh"><span></span><b>0</b></div><div class="rb"><i></i></div><small></small>'; d.querySelector('span').textContent = x.title; d.querySelector('small').textContent = x.note;
+      const f = d.querySelector('i'); f.style.setProperty('--w', x.score * 10 + '%'); f.className = x.score <= 4 ? 'lo' : x.score >= 8 ? 'hi' : ''; body.append(d);
+      countUp(d.querySelector('b'), x.score, false, 900, 800 + i * 130); });
+    const weak = r.scores.filter(x => x.score <= 6 && x.note).map(x => x.title + ': ' + x.note);
+    const rr = E('div', 'rr'); r.reach.forEach((x, j) => { const k = x.value.startsWith('выше') ? 'u' : x.value.startsWith('ниже') ? 'd' : 'e'; const sp = E('span'); sp.style.setProperty('--j', j);
+      sp.innerHTML = '<svg class="' + k + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + ARROW[k] + '</svg>' + x.title + ': <b></b>'; sp.querySelector('b').textContent = x.value; rr.append(sp); }); body.append(rr);
     const fx = E('div', 'rfix'); fx.append(E('span', 'mono', 'Главная правка'), E('div', null, r.fix));
-    const go = E('button', 'qbtn', 'Исправить это'); go.style.marginTop = '12px'; go.onclick = () => { closeRate(); refine(r.fix); };
-    fx.append(go); body.append(fx);
+    const go = E('button', 'qbtn'); go.innerHTML = ic('wand') + '<span>Применить</span>'; go.style.marginTop = '12px'; go.onclick = async () => { S.rateBefore = avg; closeRate(); await refine(r.fix + (weak.length ? ' Заодно поправь слабое: ' + weak.join(' ') : '')); if (S.script) $('rate').onclick(); };
+    fx.append(go); body.append(fx); body.append(E('div', 'rnote', 'Оценка по тексту: это ориентир, не прогноз'));
   } catch (e) { closeRate(); toast(e.message, true); }
 };
 $('tuneBg').onclick = e => { if (e.target === $('tuneBg')) closeTune(); };
@@ -1016,6 +1120,78 @@ $('gen').onclick = async () => {
 /* слайдер длины: после паузы пересобирает текст под новую длину */
 (() => { const inp = $('seg').querySelector('input'); let t = null;
   inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (S.step === 2 && S.script) refine('Перепиши под новую длину: сохрани суть и хук, подгони объём.'); }, 700); }); })();
+
+/* ---------- кружок с суфлёром ---------- */
+const TP = { stream: null, facing: 'user', rec: null, chunks: [], raf: 0, t0: 0, words: [], pace: 2.7, state: 'idle', blob: null, url: '', cv: null, lock: null };
+const tpPace = () => S.pace || WPS;
+function tpFill() {
+  TP.pace = tpPace(); const box = $('tpIn'); box.innerHTML = ''; TP.words = [];
+  S.script.text.split('\n').forEach(ln => { const p = E('p'); ln.split(/\s+/).filter(Boolean).forEach(w => { const sp = E('span', 'w', w); p.append(sp, document.createTextNode(' ')); TP.words.push(sp); }); box.append(p); });
+  box.style.transform = 'translateY(0)'; tpWpm();
+  $('tpNote').textContent = S.pace ? 'Темп взят из твоей диктовки' : 'Стандартный темп, поправь плюсом и минусом';
+}
+function tpWpm() { $('tpWpm').textContent = Math.round(TP.pace * 60) + ' сл/мин'; }
+function tpProgress(el) {
+  const i = Math.floor(el * TP.pace), tot = TP.words.length;
+  TP.words.forEach((w, k) => { w.className = 'w' + (k < i ? ' d' : k === i ? ' c' : ''); });
+  const cur = TP.words[Math.min(i, tot - 1)]; if (cur) $('tpIn').style.transform = 'translateY(' + (-(cur.offsetTop - 62 - 14)) + 'px)';
+  $('tpRing').style.strokeDashoffset = (603 * (1 - Math.min(1, el / (tot / TP.pace)))).toFixed(1);
+}
+async function tpCam() {
+  if (TP.stream) TP.stream.getTracks().forEach(t => t.stop());
+  TP.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: TP.facing }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: { echoCancellation: true, noiseSuppression: true } });
+  const v = $('tpV'); v.srcObject = TP.stream; v.muted = true; v.classList.remove('rev'); v.style.transform = TP.facing === 'user' ? '' : 'none'; v.controls = false; v.loop = false;
+  await v.play().catch(() => {});
+}
+function tpSet(st) {
+  TP.state = st; const done = st === 'done';
+  $('tp').classList.toggle('done', done); $('tpRec').classList.toggle('live', st === 'rec'); $('tpRec').style.display = done ? 'none' : '';
+  $('tpAgain').style.display = $('tpSave').style.display = done ? '' : 'none';
+  $('tpT').textContent = st === 'rec' ? 'Запись' : done ? 'Готово' : 'Кружок';
+  $('tpFlip').style.visibility = st === 'idle' ? 'visible' : 'hidden';
+}
+async function tpOpen() {
+  if (!S.script) return; hap('medium'); $('tp').classList.add('on'); tpFill(); tpSet('idle'); $('tpRing').style.strokeDashoffset = 603;
+  try { await tpCam(); try { TP.lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  catch (e) { toast('Нет доступа к камере. Разреши камеру для Telegram в настройках телефона.', true); tpClose(); }
+}
+function tpClose() {
+  cancelAnimationFrame(TP.raf); if (TP.rec && TP.rec.state === 'recording') { TP.rec.onstop = null; TP.rec.stop(); }
+  if (TP.stream) TP.stream.getTracks().forEach(t => t.stop()); TP.stream = null; if (TP.lock) { try { TP.lock.release(); } catch (e) {} TP.lock = null; }
+  if (TP.url) { URL.revokeObjectURL(TP.url); TP.url = ''; } TP.blob = null; $('tp').classList.remove('on'); $('tpV').srcObject = null; $('tpV').removeAttribute('src');
+}
+function tpStart() {
+  const SZ = 720, v = $('tpV'), cv = TP.cv = TP.cv || document.createElement('canvas'); cv.width = cv.height = SZ; const cx = cv.getContext('2d');
+  const draw = () => { const w = v.videoWidth || SZ, h = v.videoHeight || SZ, m = Math.min(w, h); cx.save(); if (TP.facing === 'user') { cx.translate(SZ, 0); cx.scale(-1, 1); } cx.drawImage(v, (w - m) / 2, (h - m) / 2, m, m, 0, 0, SZ, SZ); cx.restore(); TP.draw = requestAnimationFrame(draw); };
+  let out = TP.stream;
+  if (cv.captureStream) { draw(); out = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...TP.stream.getAudioTracks()]); }
+  const types = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  TP.chunks = []; TP.rec = new MediaRecorder(out, Object.assign(mime ? { mimeType: mime } : {}, { videoBitsPerSecond: 6e6 }));
+  TP.rec.ondataavailable = e => e.data.size && TP.chunks.push(e.data);
+  TP.rec.onstop = () => { cancelAnimationFrame(TP.draw); cancelAnimationFrame(TP.raf); const type = TP.rec.mimeType || mime || 'video/mp4'; TP.blob = new Blob(TP.chunks, { type }); TP.url = URL.createObjectURL(TP.blob);
+    if (TP.stream) TP.stream.getTracks().forEach(t => t.stop()); const pv = $('tpV'); pv.srcObject = null; pv.src = TP.url; pv.muted = false; pv.controls = false; pv.style.transform = 'none'; pv.loop = true; pv.play().catch(() => {}); pv.onclick = () => pv.paused ? pv.play() : pv.pause();
+    $('tpNote').textContent = 'Нажми на кружок, чтобы посмотреть. Сохрани и монтируй у себя.'; tpSet('done'); hap('light'); };
+  TP.rec.start(250); TP.t0 = performance.now(); tpSet('rec');
+  const loop = () => { tpProgress((performance.now() - TP.t0) / 1000); TP.raf = requestAnimationFrame(loop); }; loop();
+}
+$('tpRec').onclick = async () => {
+  if (TP.state === 'rec') { hap('medium'); TP.rec.stop(); return; }
+  if (TP.state !== 'idle') return; hap('medium'); TP.state = 'count';
+  for (let n = 3; n > 0; n--) { $('tpCd').textContent = n; hap('light'); await new Promise(r => setTimeout(r, 800)); if (!$('tp').classList.contains('on')) return; }
+  $('tpCd').textContent = ''; tpStart();
+};
+$('tpX').onclick = () => { hap(); tpClose(); };
+$('tpFlip').onclick = async () => { hap(); TP.facing = TP.facing === 'user' ? 'environment' : 'user'; try { await tpCam(); } catch (e) { toast('Не получилось переключить камеру', true); } };
+$('tpSlow').onclick = () => { S.pace = Math.max(1.4, Math.round((tpPace() - .1) * 10) / 10); TP.pace = S.pace; tpWpm(); hap(); };
+$('tpFast').onclick = () => { S.pace = Math.min(4, Math.round((tpPace() + .1) * 10) / 10); TP.pace = S.pace; tpWpm(); hap(); };
+$('tpAgain').onclick = async () => { hap(); if (TP.url) { URL.revokeObjectURL(TP.url); TP.url = ''; } $('tpV').removeAttribute('src'); $('tpV').onclick = null; $('tpRing').style.strokeDashoffset = 603; tpFill(); tpSet('idle'); try { await tpCam(); } catch (e) { tpClose(); } };
+$('tpSave').onclick = async () => {
+  if (!TP.blob) return; hap('medium'); const ext = TP.blob.type.includes('mp4') ? 'mp4' : 'webm', file = new File([TP.blob], 'circle.' + ext, { type: TP.blob.type });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = TP.url; a.download = file.name; document.body.append(a); a.click(); a.remove(); toast('Файл скачан');
+};
+$('reel').onclick = tpOpen; $('rate2').onclick = () => $('rate').onclick();
 
 /* ---------- старт ---------- */
 (async () => {
