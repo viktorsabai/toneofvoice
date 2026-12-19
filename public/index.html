@@ -1000,18 +1000,15 @@ function typeIn(tns, lines) {
 }
 function loopTags(lines) {
   const W = t => (t.toLowerCase().match(/[а-яёa-z]{4,}/g) || []);
-  const chg = /(^|[\s,—:;-])(но|а вот|зато|поэтому|только|вдруг|однако|правда|оказалось|хотя)(?=[\s,.!?—:;]|$)|\d/i;
-  const first = new Set(W(lines[0] || '')); let flat = 0, cum = 0; const out = [];
+  const first = new Set(W(lines[0] || '')); let cum = 0; const out = [];
   lines.forEach((ln, i) => {
     const n = nwords(ln), a = Math.round(cum / WPS), b = Math.max(a + 1, Math.round((cum + n) / WPS)); cum += n;
-    let tag = '', warn = false;
-    if (i === 0) tag = 'хук';
+    let tag = '';
+    if (i === 0) tag = /\?/.test(ln) ? 'хук-вопрос' : 'хук';
     else if (i === lines.length - 1 && lines.length > 2 && W(ln).filter(w => first.has(w)).length >= 2) tag = 'возврат к хуку';
-    else if (i <= 1 && /\?/.test(ln)) tag = 'открытая петля';
-    else if (chg.test(ln)) tag = 'смена';
-    if (i > 0 && !tag) flat++; else flat = 0;
-    if (flat >= 3) { tag = 'провисает'; warn = true; }
-    out.push({ a, b, tag, warn });
+    else if (/\?/.test(ln)) tag = 'вопрос';
+    else if (/\d/.test(ln)) tag = 'число';
+    out.push({ a, b, tag, warn: false });
   });
   return out;
 }
@@ -1087,7 +1084,7 @@ $('rate').onclick = async () => {
   if (!S.script || S.busy) return; hap(); const prev = S.rateBefore; S.rateBefore = null; $('rateBg').querySelector('.sheet').scrollTop = 0; const body = $('rateBody'); $('rateBg').classList.add('on');
   body.innerHTML = '<span class="mono">Продюсер смотрит</span><div class="rwait">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i style="animation-delay:' + (i * .12) + 's"></i>').join('') + '</div>';
   try {
-    const r = await api('/api/script/rate', { method: 'POST', json: { text: S.script.text, seconds: S.seconds } });
+    const r = await api('/api/script/rate', { method: 'POST', json: { text: S.script.text, seconds: S.seconds, dictation: S.dictation } });
     const avg = r.scores.reduce((a, x) => a + x.score, 0) / r.scores.length;
     body.innerHTML = '';
     const head = E('div', 'rhead'), ring = E('div', 'ring' + (avg >= 7 ? ' hi' : avg < 5 ? ' lo' : ''));
@@ -1105,7 +1102,7 @@ $('rate').onclick = async () => {
     const rr = E('div', 'rr'); r.reach.forEach((x, j) => { const k = x.value.startsWith('выше') ? 'u' : x.value.startsWith('ниже') ? 'd' : 'e'; const sp = E('span'); sp.style.setProperty('--j', j);
       sp.innerHTML = '<svg class="' + k + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + ARROW[k] + '</svg>' + x.title + ': <b></b>'; sp.querySelector('b').textContent = x.value; rr.append(sp); }); body.append(rr);
     const fx = E('div', 'rfix'); fx.append(E('span', 'mono', 'Главная правка'), E('div', null, r.fix));
-    const go = E('button', 'qbtn'); go.innerHTML = ic('wand') + '<span>Применить</span>'; go.style.marginTop = '12px'; go.onclick = async () => { S.rateBefore = avg; closeRate(); await refine(r.fix + (weak.length ? ' Заодно поправь слабое: ' + weak.join(' ') : '')); if (S.script) $('rate').onclick(); };
+    const go = E('button', 'qbtn'); go.innerHTML = ic('wand') + '<span>Применить</span>'; go.style.marginTop = '12px'; go.onclick = async () => { S.rateBefore = avg; closeRate(); await refine(r.fix + (weak.length ? ' Заодно поправь слабое: ' + weak.join(' ') : '') + ' Не добавляй фактов, чувств и выводов, которых нет в диктовке. Хук не вопрос.'); if (S.script) $('rate').onclick(); };
     fx.append(go); body.append(fx); body.append(E('div', 'rnote', 'Оценка по тексту: это ориентир, не прогноз'));
   } catch (e) { closeRate(); toast(e.message, true); }
 };

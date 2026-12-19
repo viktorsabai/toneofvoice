@@ -99,6 +99,7 @@ class ScriptReviseIn(BaseModel):
 class RateIn(BaseModel):
     text: str = Field(min_length=1)
     seconds: int = 30
+    dictation: str = ""
 
 
 class ScriptLineIn(BaseModel):
@@ -359,7 +360,7 @@ def create_app(
     @app.post("/api/script/rate")
     def rate_script(body: RateIn, uid: int = Depends(current_user)):
         try:
-            return writer.rate(uid, body.text, body.seconds)
+            return writer.rate(uid, body.text, body.seconds, body.dictation)
         except Exception as exc:
             raise HTTPException(502, f"model error: {exc}")
 
