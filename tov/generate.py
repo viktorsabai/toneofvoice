@@ -420,11 +420,12 @@ class Writer:
                 out, lines, roles = restored, restored.split("\n"), []
         return out, scr.fill_roles(roles, len(lines))
 
-    def rate(self, user_id: int, text: str, seconds: int) -> dict:
+    def rate(self, user_id: int, text: str, seconds: int, dictation: str = "") -> dict:
         """Оценка текста глазами SMM-продюсера: критерии 1-10, охват словами, одна главная правка."""
         import json as _json, re as _re
         system = (self.settings.spec_dir / "rate.md").read_text("utf-8").strip()
-        raw = self.llm(system, f"ТЕКСТ РИЛСА ({seconds} секунд):\n{text.strip()}")
+        src = f"\n\nДИКТОВКА ВИКТОРА (из неё сделан текст):\n{dictation.strip()}" if dictation.strip() else ""
+        raw = self.llm(system, f"ТЕКСТ РИЛСА ({seconds} секунд):\n{text.strip()}{src}")
         m = _re.search(r"\{.*\}", raw, _re.S)
         try:
             d = _json.loads(m.group(0)) if m else {}
