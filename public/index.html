@@ -253,20 +253,20 @@
   .dot, .agent { display:none; }
 
   /* новый результат: нижняя панель, шторка, акцент */
-  :root { --warm:#f5a312; }
+  :root { --warm:#7a63e0; }
   .top .ib { width:44px; height:44px; min-height:0; border:1px solid var(--line); border-radius:12px; }
-  .top .ib.acc { background:var(--warm); border-color:var(--warm); color:#1a1200; }
+  .top .ib.acc { background:var(--warm); border-color:var(--warm); color:#fff; }
   .dock { position:absolute; left:0; right:0; bottom:0; z-index:9; display:none; flex-direction:column; gap:8px; padding:26px var(--side) calc(14px + env(safe-area-inset-bottom)); background:linear-gradient(transparent,var(--bg) 22%); }
   .dock.on { display:flex; }
   .dock .quick { margin:0 calc(var(--side) * -1); }
   .dock .askrow { margin:0; }
   .dock .askrow .ib { flex:none; width:44px; height:44px; }
-  .dock .askrow .ib.go { background:var(--warm); border-color:var(--warm); color:#1a1200; }
+  .dock .askrow .ib.go { background:var(--warm); border-color:var(--warm); color:#fff; }
   .dock .askrow input { height:44px; padding:0 14px; }
   .tgt { display:none; align-self:flex-start; align-items:center; gap:4px; height:30px; padding:0 4px 0 12px; border:1px solid var(--ink); border-radius:15px; font:600 12px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; }
   .tgt.on { display:flex; }
   .tgt button { width:26px; height:26px; background:none; border:0; color:var(--mute); padding:0; display:grid; place-items:center; } .tgt svg { width:12px; height:12px; }
-  #s2 { padding-bottom:calc(262px + env(safe-area-inset-bottom)); }
+  #s2 { padding-bottom:calc(210px + env(safe-area-inset-bottom)); }
   .lkrow, .lkrow span { white-space:nowrap; } .lkrow svg { width:18px; height:18px; flex:none; }
   /* оценка продюсера: кольцо, полоски, значки */
   .rhead { display:flex; gap:18px; align-items:center; margin:6px 0 10px; }
@@ -291,7 +291,7 @@
   @keyframes pop { 0% { opacity:0; transform:scale(.5); } 70% { opacity:1; transform:scale(1.08); } 100% { transform:none; } }
   .rfix { margin-top:18px; padding:14px; border-radius:14px; background:var(--soft); font-size:15px; line-height:1.45; opacity:0; animation:up .6s var(--ease) 2.1s forwards; } .rfix .mono { margin:0 0 6px; display:block; }
   .rfix .qbtn { animation:glow 1.8s ease-in-out 2.9s infinite; }
-  @keyframes glow { 0%,100% { box-shadow:0 0 0 0 rgba(245,163,18,0); } 50% { box-shadow:0 0 0 6px rgba(245,163,18,.28); border-color:var(--warm); } }
+  @keyframes glow { 0%,100% { box-shadow:0 0 0 0 rgba(122,99,224,0); } 50% { box-shadow:0 0 0 6px rgba(122,99,224,.28); border-color:var(--warm); } }
   .rwait { display:flex; align-items:flex-end; gap:5px; height:46px; margin:18px 0 10px; } .rwait i { width:7px; border-radius:4px; background:var(--ink); animation:eq 1s ease-in-out infinite; height:12px; }
   @keyframes eq { 0%,100% { height:10px; opacity:.4; } 50% { height:42px; opacity:1; } }
   .tones { display:flex; flex-wrap:wrap; gap:8px; }
@@ -301,7 +301,7 @@
   .script p.lk .lki { color:var(--warm); }
   .script p.pop .lki { animation:pop .4s var(--ease); }
   @keyframes pop { 0% { transform:translateY(-50%) scale(.3); } 60% { transform:translateY(-50%) scale(1.3); } 100% { transform:translateY(-50%) scale(1); } }
-  .ltb .ib.on { background:var(--warm); border-color:var(--warm); color:#1a1200; }
+  .ltb .ib.on { background:var(--warm); border-color:var(--warm); color:#fff; }
   .caret { display:inline-block; width:2px; height:.95em; margin-left:2px; background:var(--ink); vertical-align:-.1em; animation:blink 1s steps(1) infinite; }
   .steps { margin:6px 0 22px; display:grid; gap:2px; }
   .st { display:flex; gap:14px; align-items:flex-start; padding:7px 0; color:var(--mute); transition:color .3s; }
@@ -384,17 +384,16 @@
 
   <div class="dock" id="dock">
     <div class="reelrow"><button class="btn" id="rate2" aria-label="Оценка продюсера"><span data-ic="gauge"></span>Оценка</button><button class="btn main" id="reel" aria-label="Записать кружок" style="flex:2"><span data-ic="video"></span>Записать кружок</button></div>
-    <div class="quick" id="qRow">
-      <button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button>
-    </div>
     <div class="tgt" id="tgt"><span id="tgtT"></span><button id="tgtX" aria-label="Отменить правку строки" data-ic="x"></button></div>
-    <div class="askrow"><button class="ib" id="tune" style="display:none" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
+    <div class="askrow"><button class="ib" id="tune" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
   </div>
 
   <div class="sheet-bg" id="rateBg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="rateBody"></div></div></div>
 
   <div class="sheet-bg" id="tuneBg"><div class="sheet" role="dialog" aria-modal="true">
     <div class="grab"></div>
+    <span class="mono">Поправить этот текст</span>
+    <div class="tones"><button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button></div>
     <span class="mono">Длина</span>
     <div id="dLen"><div class="dur" id="seg"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div></div>
     <span class="mono">Подача</span>
@@ -456,7 +455,7 @@
     <div class="tp-top"><button class="ib" id="tpX" data-ic="x" aria-label="Закрыть"></button><span class="mono" id="tpT">Кружок</span><button class="ib" id="tpFlip" data-ic="flip" aria-label="Другая камера"></button></div>
     <div class="tp-txt"><div class="tp-in" id="tpIn"></div></div>
     <div class="tp-cam"><svg class="tp-ring" viewBox="0 0 200 200"><circle class="a" cx="100" cy="100" r="96"/><circle class="b" id="tpRing" cx="100" cy="100" r="96"/></svg><video id="tpV" playsinline muted autoplay></video><div class="tp-cd" id="tpCd"></div></div>
-    <div class="tp-ctl"><div class="tp-pace" id="tpPace"><button class="ib" id="tpSlow" data-ic="minus" aria-label="Медленнее"></button><span id="tpWpm"></span><button class="ib" id="tpFast" data-ic="plus" aria-label="Быстрее"></button></div><button class="tp-rec" id="tpRec" aria-label="Запись"><i></i></button><div class="tp-side" id="tpSide"><button class="ib" id="tpAgain" data-ic="refresh" aria-label="Переснять" style="display:none"></button><button class="ib" id="tpSave" data-ic="download" aria-label="Сохранить" style="display:none"></button></div></div>
+    <div class="tp-ctl"><div class="tp-pace" id="tpPace"><button class="ib" id="tpSlow" data-ic="minus" aria-label="Медленнее"></button><span id="tpWpm"></span><button class="ib" id="tpFast" data-ic="plus" aria-label="Быстрее"></button></div><button class="tp-rec" id="tpRec" aria-label="Запись"><i></i></button><div class="tp-side" id="tpSide"><button class="ib" id="tpPause" data-ic="pause" aria-label="Пауза текста" style="display:none"></button><button class="ib" id="tpAgain" data-ic="refresh" aria-label="Переснять" style="display:none"></button><button class="ib" id="tpSave" data-ic="download" aria-label="Сохранить" style="display:none"></button></div></div>
     <div class="tp-note" id="tpNote"></div>
   </div>
   <div class="copybox" id="copybox"><div><div class="mono">Выдели и скопируй</div><textarea id="copyArea" readonly></textarea><button class="btn main" id="copyClose" style="width:100%">Готово</button></div></div>
@@ -495,7 +494,7 @@ const IC = {
   stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
   gauge:'<path d="M5 20V11M12 20V4M19 20v-6"/>', sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
 };
-{ const X = { video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>', wand:'<path d="M5 19L16 8M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM18 12l.7 1.3 1.3.7-1.3.7-.7 1.3-.7-1.3-1.3-.7 1.3-.7z"/>', flip:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>', download:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', minus:'<path d="M5 12h14"/>', plus:'<path d="M12 5v14M5 12h14"/>' }; for (const k in X) if (!IC[k]) IC[k] = X[k]; }
+{ const X = { video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>', wand:'<path d="M5 19L16 8M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM18 12l.7 1.3 1.3.7-1.3.7-.7 1.3-.7-1.3-1.3-.7 1.3-.7z"/>', flip:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>', download:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', pause:'<path d="M8 5v14M16 5v14"/>', play:'<path d="M7 5l12 7-12 7z"/>', minus:'<path d="M5 12h14"/>', plus:'<path d="M12 5v14M5 12h14"/>' }; for (const k in X) if (!IC[k]) IC[k] = X[k]; }
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = ic(e.dataset.ic));
 const WPS = 2.7;
@@ -1127,15 +1126,15 @@ const tpPace = () => S.pace || WPS;
 function tpFill() {
   TP.pace = tpPace(); const box = $('tpIn'); box.innerHTML = ''; TP.words = [];
   S.script.text.split('\n').forEach(ln => { const p = E('p'); ln.split(/\s+/).filter(Boolean).forEach(w => { const sp = E('span', 'w', w); p.append(sp, document.createTextNode(' ')); TP.words.push(sp); }); box.append(p); });
-  box.style.transform = 'translateY(0)'; tpWpm();
+  box.style.transform = 'translateY(0)'; TP.pos = 0; TP.paused = false; tpWpm(); TP.words.forEach((w, k) => w.onclick = () => { TP.pos = k; hap('light'); tpProgress(k); });
   $('tpNote').textContent = S.pace ? 'Темп взят из твоей диктовки' : 'Стандартный темп, поправь плюсом и минусом';
 }
 function tpWpm() { $('tpWpm').textContent = Math.round(TP.pace * 60) + ' сл/мин'; }
-function tpProgress(el) {
-  const i = Math.floor(el * TP.pace), tot = TP.words.length;
+function tpProgress(pos) {
+  const i = Math.floor(pos), tot = TP.words.length;
   TP.words.forEach((w, k) => { w.className = 'w' + (k < i ? ' d' : k === i ? ' c' : ''); });
   const cur = TP.words[Math.min(i, tot - 1)]; if (cur) $('tpIn').style.transform = 'translateY(' + (-(cur.offsetTop - 62 - 14)) + 'px)';
-  $('tpRing').style.strokeDashoffset = (603 * (1 - Math.min(1, el / (tot / TP.pace)))).toFixed(1);
+  $('tpRing').style.strokeDashoffset = (603 * (1 - Math.min(1, pos / tot))).toFixed(1);
 }
 async function tpCam() {
   if (TP.stream) TP.stream.getTracks().forEach(t => t.stop());
@@ -1146,7 +1145,7 @@ async function tpCam() {
 function tpSet(st) {
   TP.state = st; const done = st === 'done';
   $('tp').classList.toggle('done', done); $('tpRec').classList.toggle('live', st === 'rec'); $('tpRec').style.display = done ? 'none' : '';
-  $('tpAgain').style.display = $('tpSave').style.display = done ? '' : 'none';
+  $('tpAgain').style.display = $('tpSave').style.display = done ? '' : 'none'; $('tpPause').style.display = st === 'rec' ? '' : 'none';
   $('tpT').textContent = st === 'rec' ? 'Запись' : done ? 'Готово' : 'Кружок';
   $('tpFlip').style.visibility = st === 'idle' ? 'visible' : 'hidden';
 }
@@ -1173,7 +1172,7 @@ function tpStart() {
     if (TP.stream) TP.stream.getTracks().forEach(t => t.stop()); const pv = $('tpV'); pv.srcObject = null; pv.src = TP.url; pv.muted = false; pv.controls = false; pv.style.transform = 'none'; pv.loop = true; pv.play().catch(() => {}); pv.onclick = () => pv.paused ? pv.play() : pv.pause();
     $('tpNote').textContent = 'Нажми на кружок, чтобы посмотреть. Сохрани и монтируй у себя.'; tpSet('done'); hap('light'); };
   TP.rec.start(250); TP.t0 = performance.now(); tpSet('rec');
-  const loop = () => { tpProgress((performance.now() - TP.t0) / 1000); TP.raf = requestAnimationFrame(loop); }; loop();
+  TP.last = performance.now(); const loop = () => { const n = performance.now(); if (!TP.paused) TP.pos += (n - TP.last) / 1000 * TP.pace; TP.last = n; tpProgress(TP.pos); TP.raf = requestAnimationFrame(loop); }; loop();
 }
 $('tpRec').onclick = async () => {
   if (TP.state === 'rec') { hap('medium'); TP.rec.stop(); return; }
@@ -1181,6 +1180,7 @@ $('tpRec').onclick = async () => {
   for (let n = 3; n > 0; n--) { $('tpCd').textContent = n; hap('light'); await new Promise(r => setTimeout(r, 800)); if (!$('tp').classList.contains('on')) return; }
   $('tpCd').textContent = ''; tpStart();
 };
+$('tpPause').onclick = () => { TP.paused = !TP.paused; TP.last = performance.now(); $('tpPause').innerHTML = ic(TP.paused ? 'play' : 'pause'); $('tpNote').textContent = TP.paused ? 'Текст ждёт. Говори своё, потом тапни слово, с которого продолжить.' : 'Темп взят из твоей диктовки'; hap(); };
 $('tpX').onclick = () => { hap(); tpClose(); };
 $('tpFlip').onclick = async () => { hap(); TP.facing = TP.facing === 'user' ? 'environment' : 'user'; try { await tpCam(); } catch (e) { toast('Не получилось переключить камеру', true); } };
 $('tpSlow').onclick = () => { S.pace = Math.max(1.4, Math.round((tpPace() - .1) * 10) / 10); TP.pace = S.pace; tpWpm(); hap(); };
