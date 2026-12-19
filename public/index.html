@@ -266,7 +266,7 @@
   .tgt { display:none; align-self:flex-start; align-items:center; gap:4px; height:30px; padding:0 4px 0 12px; border:1px solid var(--ink); border-radius:15px; font:600 12px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif; }
   .tgt.on { display:flex; }
   .tgt button { width:26px; height:26px; background:none; border:0; color:var(--mute); padding:0; display:grid; place-items:center; } .tgt svg { width:12px; height:12px; }
-  #s2 { padding-bottom:calc(262px + env(safe-area-inset-bottom)); }
+  #s2 { padding-bottom:calc(210px + env(safe-area-inset-bottom)); }
   .lkrow, .lkrow span { white-space:nowrap; } .lkrow svg { width:18px; height:18px; flex:none; }
   /* оценка продюсера: кольцо, полоски, значки */
   .rhead { display:flex; gap:18px; align-items:center; margin:6px 0 10px; }
@@ -384,17 +384,16 @@
 
   <div class="dock" id="dock">
     <div class="reelrow"><button class="btn" id="rate2" aria-label="Оценка продюсера"><span data-ic="gauge"></span>Оценка</button><button class="btn main" id="reel" aria-label="Записать кружок" style="flex:2"><span data-ic="video"></span>Записать кружок</button></div>
-    <div class="quick" id="qRow">
-      <button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button>
-    </div>
     <div class="tgt" id="tgt"><span id="tgtT"></span><button id="tgtX" aria-label="Отменить правку строки" data-ic="x"></button></div>
-    <div class="askrow"><button class="ib" id="tune" style="display:none" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
+    <div class="askrow"><button class="ib" id="tune" data-ic="sliders" aria-label="Тонкая настройка"></button><input type="text" id="dArgue" placeholder="Что поправить?"><button class="ib mic-s" id="dMic" data-ic="mic" aria-label="Сказать голосом"></button><button class="ib go" id="dSend" data-ic="arrow" aria-label="Отправить"></button></div>
   </div>
 
   <div class="sheet-bg" id="rateBg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="rateBody"></div></div></div>
 
   <div class="sheet-bg" id="tuneBg"><div class="sheet" role="dialog" aria-modal="true">
     <div class="grab"></div>
+    <span class="mono">Поправить этот текст</span>
+    <div class="tones"><button class="qbtn" data-q="short">Короче</button><button class="qbtn" data-q="sharp">Жёстче</button><button class="qbtn" data-q="hook">Другой хук</button></div>
     <span class="mono">Длина</span>
     <div id="dLen"><div class="dur" id="seg"><div class="dur-v"><b>30</b> с</div><input type="range" min="0" max="3" step="1" value="1" aria-label="Длина рилса"><div class="dur-t"><span>15</span><span>30</span><span>45</span><span>60</span></div></div></div>
     <span class="mono">Подача</span>
